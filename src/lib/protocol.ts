@@ -32,6 +32,8 @@ export type Message =
     | { type: 'sign-in' }
     | { type: 'take-sign-in' }
     | { type: 'take-handoff' }
+    /** Asked by a frame: the hostname of the tab it is in. */
+    | { type: 'tab-site' }
     | { type: 'session'; signature: string }
     | { type: 'wake-engine' }
     | { type: 'reload-panel' }

@@ -7,6 +7,7 @@ import './options.css';
 import { type Settings, loadSettings, saveSettings } from '../../lib/settings';
 import { LanguagePicker } from '../../ui/LanguagePicker';
 import { Logo } from '../../ui/Logo';
+import { DisabledSites } from './DisabledSites';
 
 const Options = () => {
     const [settings, setSettings] = useState<Settings>();
@@ -60,6 +61,7 @@ const Options = () => {
                     Show a translate button in text fields
                 </label>
             </section>
+            <DisabledSites />
             <section class="surface padded">
                 <h2>Shortcuts</h2>
                 <p>

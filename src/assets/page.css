@@ -7,3 +7,6 @@
     font-display: swap;
     src: url('/fonts/InterVariable.woff2') format('woff2');
 }
+
+label { display: flex; align-items: center; gap: 10px; }
+input[type='checkbox'] { width: 16px; height: 16px; margin: 0; accent-color: var(--accent-fill); }

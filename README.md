@@ -17,7 +17,8 @@ A browser extension (Chromium and Firefox) around [Proton Translate](https://tra
 - A button by the focused text area or rich text editor, or right-click *Translate whole field* on any field, replaces
   all of its text with the translation into your *Write in* language; formatting is not kept, `Ctrl+Z` brings it back
 - Toolbar popup for typed or pasted text
-- Settings: target language, *Write in* language, selection icon, field button
+- Buttons on the page can be turned off for a site, from the toolbar popup; right-click and shortcuts still work there
+- Settings: target language, *Write in* language, selection icon, field button, sites with buttons turned off
 - No history
 
 ## Install

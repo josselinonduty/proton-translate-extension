@@ -10,6 +10,8 @@ export interface Settings {
     showFieldButton: boolean;
     /** The languages offered as tabs. */
     recent: LanguageCode[];
+    /** Hostnames where nothing is drawn next to the page's text. */
+    disabledSites: string[];
 }
 
 export const parseSettings = (stored: Record<string, unknown>, uiLanguage: string): Settings => ({
@@ -20,9 +22,21 @@ export const parseSettings = (stored: Record<string, unknown>, uiLanguage: strin
     recent: Array.isArray(stored.recent)
         ? stored.recent.filter(isLanguageCode).slice(0, 3)
         : [...new Set([normalizeLanguage(uiLanguage), 'en', 'fr', 'es'] as LanguageCode[])].slice(0, 3),
+    disabledSites: Array.isArray(stored.disabledSites)
+        ? stored.disabledSites.filter((site): site is string => typeof site === 'string')
+        : [],
 });
 
 export const loadSettings = async (): Promise<Settings> =>
-    parseSettings(await browser.storage.local.get(['target', 'writeIn', 'showIcon', 'showFieldButton', 'recent']), navigator.language);
+    parseSettings(
+        await browser.storage.local.get(['target', 'writeIn', 'showIcon', 'showFieldButton', 'recent', 'disabledSites']),
+        navigator.language
+    );
 
 export const saveSettings = (settings: Partial<Settings>) => browser.storage.local.set(settings);
+
+/** Reads the list afresh: another of the extension's pages may have changed it. */
+export const setSiteButtons = async (site: string, isOn: boolean) => {
+    const others = (await loadSettings()).disabledSites.filter((other) => other !== site);
+    await saveSettings({ disabledSites: isOn ? others : [...others, site] });
+};

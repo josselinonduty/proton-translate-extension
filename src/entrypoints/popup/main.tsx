@@ -11,6 +11,7 @@ import { Icon } from '../../ui/icons';
 import { LanguagePicker } from '../../ui/LanguagePicker';
 import { Logo } from '../../ui/Logo';
 import { Result } from '../../ui/Result';
+import { SiteToggle } from './SiteToggle';
 import { textSize } from '../../ui/text-size';
 import { useTarget } from '../../ui/use-target';
 import { useTranslation } from '../../ui/use-translation';
@@ -103,6 +104,7 @@ const Popup = () => {
                     <Result {...result} onRetry={submit} />
                 </LanguagePicker>
             </div>
+            <SiteToggle />
             <p class="muted">Unofficial community extension, not affiliated with Proton AG.</p>
         </main>
     );

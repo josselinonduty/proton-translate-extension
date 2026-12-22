@@ -5,6 +5,7 @@ import { defineContentScript } from 'wxt/utils/define-content-script';
 import { sendMessage } from '../../lib/extension';
 import type { Message } from '../../lib/protocol';
 import { loadSettings } from '../../lib/settings';
+import { watchSiteButtons } from '../../lib/site-buttons';
 import { Mark } from '../../ui/Logo';
 import { Card } from './Card';
 import { findSelection, focused, holdsFocus, moveTo, parentOf } from './field';
@@ -108,6 +109,17 @@ export default defineContentScript({
 
         const isOwn = (event: Event) => event.composedPath().includes(host);
 
+        // Off until the answer is in, so nothing flashes on a site that has its buttons turned off.
+        let hasButtons = false;
+        const unwatchSite = watchSiteButtons((isOn) => {
+            hasButtons = isOn;
+            fieldButton.setSiteOn(isOn);
+            // The icon goes; a card already open was asked for, and stays.
+            if (!isOn && !isOpen) {
+                close();
+            }
+        });
+
         ctx.addEventListener(document, 'mouseup', (event) => {
             if (!event.isTrusted || isOwn(event) || event.button !== 0) {
                 return;
@@ -115,7 +127,7 @@ export default defineContentScript({
             // After the click has had its effect on the selection.
             ctx.setTimeout(async () => {
                 const anchor = readSelection();
-                if (isOpen || !anchor || !(await loadSettings()).showIcon) {
+                if (isOpen || !anchor || !(await loadSettings()).showIcon || !hasButtons) {
                     return;
                 }
                 mount();
@@ -191,6 +203,7 @@ export default defineContentScript({
             close();
             replacer.remove();
             fieldButton.remove();
+            unwatchSite();
         });
     },
 });

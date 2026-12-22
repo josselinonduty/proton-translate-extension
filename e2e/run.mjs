@@ -1,5 +1,6 @@
 // Drives the built extension against the real site. Signed out, this uses the visitor allowance: run it sparingly.
-// Usage: node e2e/run.mjs [steps…]   steps: popup language selection replace field restart panel (default: all)
+// Usage: node e2e/run.mjs [steps…]   steps: popup language selection replace field restart panel sites (default: all)
+// `sites` alone translates nothing, so it costs nothing.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -7,7 +8,7 @@ import puppeteer from 'puppeteer-core';
 
 import { out, serveTestPage, sleep, translateSelection } from './common.mjs';
 
-const all = ['popup', 'language', 'selection', 'replace', 'field', 'restart', 'panel'];
+const all = ['popup', 'language', 'selection', 'replace', 'field', 'restart', 'panel', 'sites'];
 const steps = process.argv.slice(2).length ? process.argv.slice(2) : all;
 const profile = mkdtempSync(join(tmpdir(), 'profile-'));
 const browser = await puppeteer.launch({
@@ -145,6 +146,67 @@ try {
         await sleep(2_000);
         await page.screenshot({ path: join(out, 'panel.png') });
         return frame.$eval('.translate-text__output', (el) => el.innerText);
+    });
+    // The icon's element is in the page only while it shows, which is all that needs checking: nothing is translated.
+    await step('sites', async () => {
+        const page = await browser.newPage();
+        await page.goto(testPage.url);
+        await sleep(1_500);
+        const hasIcon = async () => {
+            await page.bringToFront();
+            await page.mouse.click(5, 5);
+            const box = await (await page.$('#t')).boundingBox();
+            await page.mouse.click(box.x + 40, box.y + box.height / 2, { count: 3 });
+            await sleep(1_000);
+            return Boolean(await page.$('pt-translate'));
+        };
+        const expect = (isTrue, what) => {
+            if (!isTrue) throw new Error(what);
+        };
+        expect(await hasIcon(), 'no icon to begin with');
+        // Loaded again behind the test page, the popup takes it for the current tab, as when opened from the toolbar.
+        await popup.reload();
+        // Polled on a timer: a page behind another draws no frames to wait on, or to take a picture of.
+        await popup.waitForFunction(() => document.querySelector('.site input:checked'), { polling: 200 });
+        await popup.$eval('.site input', (el) => el.click());
+        await sleep(500);
+        expect(!(await page.$('pt-translate')), 'the icon stayed');
+        await popup.bringToFront();
+        await popup.screenshot({ path: join(out, 'site-off.png') });
+        expect(!(await hasIcon()), 'an icon on a disabled site');
+        await page.focus('#a');
+        await sleep(1_000);
+        expect(!(await page.$('pt-translate')), 'a field button on a disabled site');
+        // A frame from elsewhere goes by the site of the tab.
+        await page.evaluate((url) => {
+            const frame = document.createElement('iframe');
+            frame.src = url;
+            document.body.append(frame);
+        }, testPage.url.replace('localhost', '127.0.0.1'));
+        const frame = await page.waitForFrame((f) => f.url().includes('127.0.0.1'));
+        await sleep(1_500);
+        const hasFrameIcon = async () => {
+            await page.bringToFront();
+            await page.mouse.click(5, 5);
+            const sentence = await frame.waitForSelector('#t');
+            await sentence.scrollIntoView();
+            const box = await sentence.boundingBox();
+            await page.mouse.click(box.x + 40, box.y + box.height / 2, { count: 3 });
+            await sleep(1_000);
+            return Boolean(await frame.$('pt-translate'));
+        };
+        expect(!(await hasFrameIcon()), 'an icon in a frame of a disabled site');
+
+        const options = await browser.newPage();
+        await options.goto(`${base}/options.html`);
+        const remove = await options.waitForSelector('[aria-label="Remove localhost"]');
+        await options.screenshot({ path: join(out, 'sites.png'), fullPage: true });
+        await remove.click();
+        await options.waitForFunction(() => !document.querySelector('.sites'));
+        await options.close();
+        expect(await hasIcon(), 'no icon once the site is removed');
+        expect(await hasFrameIcon(), 'no icon in the frame once the site is removed');
+        return 'see site-off.png and sites.png';
     });
     console.log('screenshots in', out);
 } finally {
