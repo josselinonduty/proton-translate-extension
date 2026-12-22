@@ -1,0 +1,111 @@
+// Drives the built extension against the real site. Signed out, this uses the visitor allowance: run it sparingly.
+// Usage: node e2e/run.mjs [steps…]   steps: popup language selection restart panel (default: all)
+import { mkdtempSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import puppeteer from 'puppeteer-core';
+
+const steps = process.argv.slice(2).length ? process.argv.slice(2) : ['popup', 'language', 'selection', 'restart', 'panel'];
+const out = process.env.SHOTS ?? mkdtempSync(join(tmpdir(), 'shots-'));
+const browser = await puppeteer.launch({
+    executablePath: process.env.CHROMIUM ?? '/usr/bin/brave-browser',
+    headless: true,
+    pipe: true,
+    userDataDir: mkdtempSync(join(tmpdir(), 'profile-')),
+    enableExtensions: [resolve('dist/chrome-mv3')],
+});
+const server = createServer((_, response) => {
+    response.setHeader('content-type', 'text/html; charset=utf-8');
+    response.end('<p id=t style="font-size:20px;margin:40px">Nous partirons demain matin.</p>');
+});
+await new Promise((done) => server.listen(0, done));
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+let failed = false;
+const step = async (name, run) => {
+    if (!steps.includes(name)) return;
+    const start = Date.now();
+    try {
+        console.log('PASS', name, await run(), `(${Date.now() - start} ms)`);
+    } catch (error) {
+        failed = true;
+        console.log('FAIL', name, error.message);
+    }
+};
+
+try {
+    const worker = await browser.waitForTarget((t) => t.type() === 'service_worker' && t.url().endsWith('background.js'));
+    const base = `chrome-extension://${new URL(worker.url()).host}`;
+
+    const popup = await browser.newPage();
+    await popup.goto(`${base}/popup.html`);
+    await popup.waitForSelector('textarea');
+    const translate = async (text) => {
+        await popup.$eval('textarea', (el, value) => {
+            el.value = value;
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+        }, text);
+        await popup.click('button.primary');
+        const handle = await popup.waitForFunction(() => {
+            const error = document.querySelector('[role=alert]')?.textContent;
+            const done = document.querySelector('dist + button:not([disabled])');
+            return error ? `ERROR ${error}` : done && document.querySelector('dist').textContent;
+        }, { timeout: 70_000, polling: 200 });
+        const result = await handle.jsonValue();
+        await popup.screenshot({ path: join(out, 'popup.png') });
+        if (result.startsWith('ERROR')) throw new Error(result);
+        return result;
+    };
+
+    await popup.select('select', 'en');
+    await step('popup', () => translate('Bonjour à tous.\nLa réunion commence à midi.'));
+    await step('language', async () => {
+        await popup.select('select', 'de');
+        const result = await translate('Où est la gare ?');
+        if (!/Bahnhof/i.test(result)) throw new Error(`not German: ${result}`);
+        await popup.select('select', 'en');
+        return result;
+    });
+    await step('selection', async () => {
+        const page = await browser.newPage();
+        await page.goto(`http://localhost:${server.address().port}/`);
+        await sleep(500);
+        const box = await (await page.$('#t')).boundingBox();
+        await page.mouse.click(box.x + 40, box.y + box.height / 2, { count: 3 });
+        await sleep(500);
+        // The icon and the card live in a closed shadow root: they are reached by position, as a person would.
+        await page.screenshot({ path: join(out, 'icon.png') });
+        await page.mouse.click(box.x + 40 + 6 + 15, box.y + box.height / 2 + 10 + 15);
+        await sleep(12_000);
+        await page.screenshot({ path: join(out, 'bubble.png') });
+        return 'see icon.png and bubble.png';
+    });
+    // The background is stopped by the browser when idle; the hidden frame has to find the next one.
+    await step('restart', async () => {
+        const session = await popup.createCDPSession();
+        await session.send('ServiceWorker.enable');
+        const text = 'Bonne nuit.';
+        await translate(text);
+        await session.send('ServiceWorker.stopAllWorkers');
+        await sleep(1_000);
+        // The same text again: the site remembers it, so it costs nothing.
+        return translate(text);
+    });
+    await step('panel', async () => {
+        const page = await browser.newPage();
+        await page.setViewport({ width: 420, height: 720 });
+        // Attached only now: a debugger left on the worker would hold up its restart.
+        await (await worker.worker()).evaluate(() => chrome.storage.session.set({ handoff: { kind: 'text', text: 'Merci beaucoup.', target: 'es' } }));
+        await page.goto(`${base}/sidepanel.html`);
+        const frame = await page.waitForFrame((f) => f.url().startsWith('https://translate.proton.me'), { timeout: 30_000 });
+        await frame.waitForSelector('.translate-text__output', { timeout: 60_000 });
+        await sleep(2_000);
+        await page.screenshot({ path: join(out, 'panel.png') });
+        return frame.$eval('.translate-text__output', (el) => el.innerText);
+    });
+    console.log('screenshots in', out);
+} finally {
+    await browser.close();
+    server.close();
+}
+process.exit(failed ? 1 : 0);

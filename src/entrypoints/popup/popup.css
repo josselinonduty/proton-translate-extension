@@ -1,0 +1,6 @@
+body { width: 380px; }
+main { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+textarea { width: 100%; height: 110px; resize: vertical; padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }
+textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
+.footer { border-top: 1px solid var(--border); padding-top: 10px; }
+p { margin: 0; }

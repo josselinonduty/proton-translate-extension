@@ -1,0 +1,46 @@
+/** Codes and English names from Proton Translate's `translationSpec.json` (GPL-3.0). */
+export const LANGUAGES = {
+    af: 'Afrikaans', am: 'Amharic', ar: 'Arabic', az: 'Azerbaijani', be: 'Belarusian', bg: 'Bulgarian', bn: 'Bangla',
+    bs: 'Bosnian', ca: 'Catalan', cs: 'Czech', cy: 'Welsh', da: 'Danish', de: 'German', el: 'Greek', en: 'English',
+    'en-GB': 'British English', es: 'Spanish', et: 'Estonian', eu: 'Basque', fa: 'Persian', fi: 'Finnish',
+    fr: 'French', ga: 'Irish', gl: 'Galician', gu: 'Gujarati', he: 'Hebrew', hi: 'Hindi', hr: 'Croatian',
+    hu: 'Hungarian', hy: 'Armenian', id: 'Indonesian', is: 'Icelandic', it: 'Italian', ja: 'Japanese',
+    ka: 'Georgian', kk: 'Kazakh', km: 'Khmer', kn: 'Kannada', ko: 'Korean', lt: 'Lithuanian', lv: 'Latvian',
+    mk: 'Macedonian', ml: 'Malayalam', mn: 'Mongolian', mr: 'Marathi', ms: 'Malay', my: 'Burmese', ne: 'Nepali',
+    nl: 'Dutch', no: 'Norwegian', pa: 'Punjabi', pl: 'Polish', ps: 'Pashto', pt: 'Portuguese',
+    'pt-BR': 'Brazilian Portuguese', ro: 'Romanian', ru: 'Russian', si: 'Sinhala', sk: 'Slovak', sl: 'Slovenian',
+    sq: 'Albanian', sr: 'Serbian', sv: 'Swedish', sw: 'Swahili', ta: 'Tamil', te: 'Telugu', th: 'Thai',
+    tl: 'Filipino', tr: 'Turkish', uk: 'Ukrainian', ur: 'Urdu', uz: 'Uzbek', vi: 'Vietnamese',
+    'zh-Hans': 'Chinese (Simplified)', 'zh-Hant': 'Chinese (Traditional)',
+} as const;
+
+export type LanguageCode = keyof typeof LANGUAGES;
+
+export const isLanguageCode = (value: unknown): value is LanguageCode =>
+    typeof value === 'string' && Object.hasOwn(LANGUAGES, value);
+
+export const normalizeLanguage = (raw: string): LanguageCode => {
+    const [base, ...subtags] = raw.replace(/_/g, '-').split('-');
+    if (isLanguageCode(raw)) {
+        return raw;
+    }
+    if (base === 'zh') {
+        return subtags.some((tag) => ['hant', 'tw', 'hk', 'mo'].includes(tag.toLowerCase())) ? 'zh-Hant' : 'zh-Hans';
+    }
+    return isLanguageCode(base) ? base : 'en';
+};
+
+/** Named the way the site names it in `locale`, so that its picker can be searched by name. */
+export const displayName = (code: LanguageCode, locale: string): string => {
+    try {
+        const names = new Intl.DisplayNames([locale, 'en'], {
+            type: 'language',
+            languageDisplay: 'standard',
+            style: 'short',
+            fallback: 'none',
+        });
+        return names.of(code) ?? LANGUAGES[code];
+    } catch {
+        return LANGUAGES[code];
+    }
+};
