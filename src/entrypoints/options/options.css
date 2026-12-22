@@ -2,6 +2,7 @@ main { display: flex; flex-direction: column; gap: 12px; max-width: 600px; margi
 header { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
 h2 { margin: 0; font-size: 14px; }
 section > h2 { padding: 16px 16px 4px; }
+section > .hint { padding: 0 16px 4px; }
 section.padded { padding: 16px; }
 section.padded > h2 { padding: 0 0 4px; }
 p { margin: 0; }

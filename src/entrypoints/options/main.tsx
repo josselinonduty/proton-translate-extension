@@ -10,13 +10,13 @@ import { Logo } from '../../ui/Logo';
 
 const Options = () => {
     const [settings, setSettings] = useState<Settings>();
-    const [shortcut, setShortcut] = useState<string>();
+    const [shortcuts, setShortcuts] = useState<Record<string, string | undefined>>({});
 
     useEffect(() => {
         void loadSettings().then(setSettings);
         void browser.commands
             .getAll()
-            .then((commands) => setShortcut(commands.find((c) => c.name === 'translate-selection')?.shortcut));
+            .then((commands) => setShortcuts(Object.fromEntries(commands.map((c) => [c.name, c.shortcut]))));
     }, []);
 
     if (!settings) {
@@ -37,6 +37,11 @@ const Options = () => {
                 <h2>Translate selections into</h2>
                 <LanguagePicker value={settings.target} onChange={(target) => update({ target })} />
             </section>
+            <section class="surface">
+                <h2>Write in</h2>
+                <p class="muted hint">The language “Replace selection with translation” turns your text into.</p>
+                <LanguagePicker label="Write in" value={settings.writeIn} onChange={(writeIn) => update({ writeIn })} />
+            </section>
             <section class="surface padded">
                 <label>
                     <input
@@ -48,11 +53,16 @@ const Options = () => {
                 </label>
             </section>
             <section class="surface padded">
-                <h2>Shortcut</h2>
+                <h2>Shortcuts</h2>
                 <p>
-                    Translate the selection: <kbd>{shortcut || 'not set'}</kbd>. Change it at{' '}
-                    <code>chrome://extensions/shortcuts</code>, or in Firefox under Add-ons › ⚙ › Manage Extension
-                    Shortcuts.
+                    Translate the selection: <kbd>{shortcuts['translate-selection'] || 'not set'}</kbd>
+                </p>
+                <p>
+                    Replace it with its translation: <kbd>{shortcuts['replace-selection'] || 'not set'}</kbd>
+                </p>
+                <p>
+                    Change them at <code>chrome://extensions/shortcuts</code>, or in Firefox under Add-ons › ⚙ › Manage
+                    Extension Shortcuts.
                 </p>
             </section>
             <section class="surface padded">

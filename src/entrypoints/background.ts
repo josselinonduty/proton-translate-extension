@@ -3,7 +3,7 @@ import { defineBackground } from 'wxt/utils/define-background';
 
 import { closeEngine } from '../background/engine-host';
 import { installFrameRule } from '../background/frame-rule';
-import { registerMenus } from '../background/menus';
+import { registerMenus, showReplaceMenu } from '../background/menus';
 import { createPanels } from '../background/panels';
 import { createTranslator } from '../background/translator';
 import { openWindow } from '../background/windows';
@@ -39,14 +39,27 @@ export default defineBackground(() => {
         }
     };
 
+    /** In one frame when the menu said which; otherwise in all, and the one with focus acts. */
+    const replaceSelection = (tabId: number, frameId?: number) => {
+        const message: Message = { type: 'replace-selection', fromMenu: frameId !== undefined };
+        // Where content scripts can't run, there is no field to write into: nothing happens.
+        void browser.tabs.sendMessage(tabId, message, frameId === undefined ? {} : { frameId }).catch(() => {});
+    };
+
     registerMenus({
+        onReplace: replaceSelection,
         onSelection: (tabId, text, frameId) => void translateSelection(tabId, text, frameId),
         onFile: panels.open,
     });
 
     browser.commands.onCommand.addListener((command, tab) => {
-        if (command === 'translate-selection' && tab?.id !== undefined) {
+        if (tab?.id === undefined) {
+            return;
+        }
+        if (command === 'translate-selection') {
             void translateSelection(tab.id);
+        } else if (command === 'replace-selection') {
+            replaceSelection(tab.id);
         }
     });
 
@@ -98,6 +111,8 @@ export default defineBackground(() => {
         // Called here rather than in `answer`: a panel can only be opened while the click is being handled.
         if (message.type === 'open-panel') {
             panels.open(sender.tab?.windowId, message.handoff);
+        } else if (message.type === 'replace-available') {
+            showReplaceMenu(message.available);
         } else if (message.type === 'session') {
             void followSession(message.signature);
         } else {

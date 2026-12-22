@@ -4,6 +4,8 @@ import { allowFramingBy } from '../src/background/csp';
 import { fileNameFor } from '../src/background/fetch-file';
 import { fromBase64, toBase64 } from '../src/lib/base64';
 import { displayName, normalizeLanguage, searchLanguages, withRecent } from '../src/lib/languages';
+import { comparable, placeBeside, splice, toSingleLine, trimmedBounds } from '../src/lib/replacement';
+import { parseSettings } from '../src/lib/settings';
 
 describe('allowFramingBy', () => {
     it('replaces who may frame the page and keeps the rest of the policy', () => {
@@ -57,5 +59,52 @@ describe('files', () => {
         const bytes = new Uint8Array(100_000).map((_, index) => index % 251);
         expect(toBase64(bytes)).toBe(Buffer.from(bytes).toString('base64'));
         expect(fromBase64(toBase64(bytes))).toEqual(bytes);
+    });
+});
+
+describe('settings', () => {
+    it('writes in English unless told otherwise, whatever the browser speaks', () => {
+        expect(parseSettings({}, 'fr-FR')).toMatchObject({ target: 'fr', writeIn: 'en' });
+        expect(parseSettings({ writeIn: 'xx' }, 'fr-FR').writeIn).toBe('en');
+        expect(parseSettings({ writeIn: 'de' }, 'fr-FR').writeIn).toBe('de');
+    });
+});
+
+describe('replacement', () => {
+    it('leaves the space around the selection out of it', () => {
+        expect(trimmedBounds('a  bonjour \n z', 1, 13)).toEqual([3, 10]);
+        expect(trimmedBounds('a   b', 1, 4)).toBeUndefined();
+    });
+
+    it('puts the translation in place of the selection only', () => {
+        expect(splice('one deux three', 4, 8, 'two')).toBe('one two three');
+    });
+
+    it('turns line breaks into one space for a single line field', () => {
+        expect(toSingleLine('one \n\n two\r\nthree')).toBe('one two three');
+    });
+
+    it('compares what an editor shows whatever it did to the spaces', () => {
+        expect(comparable('a\u00A0b\n\u200Bc\uFEFF')).toBe(comparable('a b c'));
+    });
+
+    const viewport = { width: 800, height: 600 };
+    const size = { width: 100, height: 36 };
+
+    it('places a notice under its anchor, on the side asked for', () => {
+        const anchor = { top: 100, bottom: 120, left: 200, right: 500 };
+        expect(placeBeside(anchor, 'left', size, viewport)).toEqual({ x: 200, y: 126 });
+        expect(placeBeside(anchor, 'right', size, viewport)).toEqual({ x: 400, y: 126 });
+    });
+
+    it('goes over the anchor when there is no room under it, and stays in the window', () => {
+        expect(placeBeside({ top: 560, bottom: 580, left: 790, right: 795 }, 'left', size, viewport)).toEqual({
+            x: 692,
+            y: 518,
+        });
+        expect(placeBeside({ top: -200, bottom: -180, left: -50, right: 0 }, 'left', size, viewport)).toEqual({
+            x: 8,
+            y: 8,
+        });
     });
 });

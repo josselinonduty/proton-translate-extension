@@ -9,13 +9,15 @@ import { LanguageList, languageName } from './LanguageList';
 interface Props {
     value: LanguageCode;
     onChange: (code: LanguageCode) => void;
+    /** What the chosen language is for, as screen readers say it. */
+    label?: string;
     /** What the bar ends with, such as a close button. */
     end?: ComponentChildren;
     /** What is under the bar. The list of all languages takes its place while open. */
     children?: ComponentChildren;
 }
 
-export const LanguagePicker = ({ value, onChange, end, children }: Props) => {
+export const LanguagePicker = ({ value, onChange, label = 'Translate to', end, children }: Props) => {
     const [recent, setRecent] = useState<LanguageCode[]>([value]);
     const [isOpen, setOpen] = useState(false);
     const tabs = useRef<HTMLDivElement>(null);
@@ -64,7 +66,7 @@ export const LanguagePicker = ({ value, onChange, end, children }: Props) => {
     return (
         <>
             <div class="languages">
-                <div class="tabs" role="group" aria-label="Translate to" ref={tabs} onScroll={fade}>
+                <div class="tabs" role="group" aria-label={label} ref={tabs} onScroll={fade}>
                     {recent.map((code) => (
                         <button type="button" key={code} class="tab" aria-pressed={code === value} onClick={() => pick(code)}>
                             {languageName(code)}

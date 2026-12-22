@@ -35,4 +35,6 @@ export type Message =
     | { type: 'session'; signature: string }
     | { type: 'wake-engine' }
     | { type: 'reload-panel' }
-    | { type: 'show-bubble'; text?: string };
+    | { type: 'show-bubble'; text?: string }
+    | { type: 'replace-selection'; fromMenu?: boolean }
+    | { type: 'replace-available'; available: boolean };
