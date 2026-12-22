@@ -1,5 +1,5 @@
 // Drives the built extension against the real site. Signed out, this uses the visitor allowance: run it sparingly.
-// Usage: node e2e/run.mjs [steps…]   steps: popup language selection restart panel (default: all)
+// Usage: node e2e/run.mjs [steps…]   steps: popup language selection replace restart panel (default: all)
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -7,7 +7,8 @@ import puppeteer from 'puppeteer-core';
 
 import { out, serveTestPage, sleep, translateSelection } from './common.mjs';
 
-const steps = process.argv.slice(2).length ? process.argv.slice(2) : ['popup', 'language', 'selection', 'restart', 'panel'];
+const all = ['popup', 'language', 'selection', 'replace', 'restart', 'panel'];
+const steps = process.argv.slice(2).length ? process.argv.slice(2) : all;
 const profile = mkdtempSync(join(tmpdir(), 'profile-'));
 const browser = await puppeteer.launch({
     executablePath: process.env.CHROMIUM ?? '/usr/bin/brave-browser',
@@ -70,6 +71,32 @@ try {
     await step('selection', async () => {
         await translateSelection(browser, testPage.url, { wait: 12_000 });
         return 'see icon.png and bubble.png';
+    });
+    await step('replace', async () => {
+        const page = await browser.newPage();
+        await page.goto(testPage.url);
+        await sleep(1_500);
+        await page.$eval('#f', (el) => {
+            el.focus();
+            el.select();
+        });
+        // Automation can't press an extension's shortcut: the command is raised where the browser would raise it.
+        // Looked for again: an earlier step may have replaced the worker.
+        const found = await browser.waitForTarget((t) => t.type() === 'service_worker' && t.url().endsWith('background.js'));
+        const background = await found.worker();
+        await background.evaluate(async () => {
+            const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+            chrome.commands.onCommand.dispatch('replace-selection', tab);
+        });
+        await page.waitForFunction(() => document.querySelector('#f').value !== 'Bonne journée', { timeout: 70_000 });
+        const result = await page.$eval('#f', (el) => el.value);
+        await page.screenshot({ path: join(out, 'replace.png') });
+        await page.keyboard.down('Control');
+        await page.keyboard.press('KeyZ');
+        await page.keyboard.up('Control');
+        const undone = await page.$eval('#f', (el) => el.value);
+        if (undone !== 'Bonne journée') throw new Error(`not undone: ${undone}`);
+        return result;
     });
     // The background is stopped by the browser when idle; the hidden frame has to find the next one.
     await step('restart', async () => {

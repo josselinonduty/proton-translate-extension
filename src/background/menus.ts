@@ -10,13 +10,24 @@ const DOCUMENT_PATTERNS = ['pdf', 'docx', 'pptx', 'txt', 'md', 'srt', 'vtt', 'cs
 interface Handlers {
     onSelection: (tabId: number, text: string, frameId?: number) => void;
     onFile: (windowId: number | undefined, file: Promise<Handoff>) => void;
+    onReplace: (tabId: number, frameId?: number) => void;
 }
 
-export const registerMenus = ({ onSelection, onFile }: Handlers) => {
+/** The content script knows whether the field can take a translation; the menu only knows it is editable. */
+export const showReplaceMenu = (visible: boolean) =>
+    void Promise.resolve(browser.contextMenus.update('replace', { visible })).catch(() => {});
+
+export const registerMenus = ({ onSelection, onFile, onReplace }: Handlers) => {
     browser.runtime.onInstalled.addListener(() => {
         browser.contextMenus.removeAll(() => {
             const title = (text: string) => `${text} with Proton Translate`;
-            browser.contextMenus.create({ id: 'selection', title: title('Translate selection'), contexts: ['selection'] });
+            browser.contextMenus.create({ id: 'selection', title: 'Translate selection', contexts: ['selection'] });
+            browser.contextMenus.create({
+                id: 'replace',
+                title: 'Replace selection with translation',
+                contexts: ['editable'],
+                visible: false,
+            });
             browser.contextMenus.create({ id: 'image', title: title('Translate image'), contexts: ['image'] });
             browser.contextMenus.create({
                 id: 'link',
@@ -37,6 +48,12 @@ export const registerMenus = ({ onSelection, onFile }: Handlers) => {
         if (info.menuItemId === 'selection') {
             if (tab?.id !== undefined && info.selectionText) {
                 onSelection(tab.id, info.selectionText, info.frameId);
+            }
+            return;
+        }
+        if (info.menuItemId === 'replace') {
+            if (tab?.id !== undefined) {
+                onReplace(tab.id, info.frameId);
             }
             return;
         }

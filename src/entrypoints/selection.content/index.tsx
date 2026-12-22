@@ -2,10 +2,13 @@ import { render } from 'preact';
 import { browser } from 'wxt/browser';
 import { defineContentScript } from 'wxt/utils/define-content-script';
 
+import { sendMessage } from '../../lib/extension';
 import type { Message } from '../../lib/protocol';
 import { loadSettings } from '../../lib/settings';
 import { Mark } from '../../ui/Logo';
 import { Card } from './Card';
+import { findSelection, holdsFocus } from './field';
+import { createReplacer } from './replacer';
 import { type Anchor, readSelection } from './selection';
 import { loadFont, styles } from './styles';
 
@@ -13,6 +16,8 @@ export default defineContentScript({
     matches: ['<all_urls>'],
     excludeMatches: ['https://translate.proton.me/*'],
     allFrames: true,
+    // Rich editors often type into a blank frame of their own.
+    matchOriginAsFallback: true,
     main(ctx) {
         const host = document.createElement('pt-translate');
         // Closed, so the page can neither read a translation nor press the buttons.
@@ -21,7 +26,7 @@ export default defineContentScript({
         style.textContent = styles;
         const root = document.createElement('div');
         root.className = 'pt-root';
-        shadow.append(style, root);
+        shadow.append(style);
         let isOpen = false;
 
         const place = (x: number, y: number, width: number, height: number) => {
@@ -35,17 +40,28 @@ export default defineContentScript({
             isOpen = false;
             watcher?.disconnect();
             render(null, root);
-            host.remove();
+            root.remove();
+            release();
             if (hadFocus) {
                 focusBefore?.focus({ preventScroll: true });
             }
             focusBefore = undefined;
         };
-        const mount = () => {
+        /** The card and the replacement's pill each have a container: the host is in the page while either is. */
+        const mount = (container: HTMLElement = root) => {
+            if (!container.isConnected) {
+                shadow.append(container);
+            }
             if (!host.isConnected) {
                 document.documentElement.append(host);
             }
         };
+        const release = () => {
+            if (!shadow.querySelector('.pt-root')) {
+                host.remove();
+            }
+        };
+        const replacer = createReplacer(ctx, mount, release);
         const openCard = ({ text, x, top, bottom }: Anchor) => {
             close();
             isOpen = true;
@@ -107,8 +123,23 @@ export default defineContentScript({
         ctx.addEventListener(document, 'mousedown', (event) => {
             if (!isOwn(event)) {
                 close();
+                replacer.pressOutside();
             }
         });
+
+        /** Tells the background whether to offer “Replace selection with translation” in the right-click menu. */
+        let offered = false;
+        const offer = (isForced: boolean) => {
+            const available = typeof findSelection() !== 'string';
+            if ((isForced || available !== offered) && ctx.isValid) {
+                offered = available;
+                void sendMessage({ type: 'replace-available', available }).catch(() => {});
+            }
+        };
+        ctx.addEventListener(document, 'selectionchange', () => offer(false));
+        ctx.addEventListener(document, 'focusin', () => offer(true));
+        // Ahead of the menu, and whatever other frames said last.
+        ctx.addEventListener(document, 'mousedown', (event) => event.button === 2 && offer(true), { capture: true });
         ctx.addEventListener(document, 'keydown', (event) => {
             if (event.key === 'Escape') {
                 close();
@@ -116,6 +147,14 @@ export default defineContentScript({
         });
 
         browser.runtime.onMessage.addListener((message: Message, _sender, respond) => {
+            if (message.type === 'replace-selection') {
+                // The shortcut reaches every frame.
+                if (message.fromMenu || holdsFocus()) {
+                    close();
+                    replacer.start();
+                }
+                return;
+            }
             if (message.type !== 'show-bubble') {
                 return;
             }
@@ -128,6 +167,9 @@ export default defineContentScript({
             openCard({ text, x: anchor?.x ?? innerWidth / 2 - 200, top: anchor?.top ?? 72, bottom: anchor?.bottom ?? 72 });
             respond(true);
         });
-        ctx.onInvalidated(close);
+        ctx.onInvalidated(() => {
+            close();
+            replacer.remove();
+        });
     },
 });

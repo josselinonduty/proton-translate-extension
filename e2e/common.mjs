@@ -6,11 +6,12 @@ import { join } from 'node:path';
 export const out = process.env.SHOTS ?? mkdtempSync(join(tmpdir(), 'shots-'));
 export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
-/** An ordinary web page with a sentence to select. */
+/** An ordinary web page with a sentence to select and a field to write in. */
 export const serveTestPage = async () => {
     const server = createServer((_, response) => {
         response.setHeader('content-type', 'text/html; charset=utf-8');
-        response.end('<p id=t style="font-size:20px;margin:40px">Nous partirons demain matin.</p>');
+        response.end('<p id=t style="font-size:20px;margin:40px">Nous partirons demain matin.</p>'
+            + '<input id=f value="Bonne journée" style="margin:0 40px">');
     });
     await new Promise((done) => server.listen(0, done));
     return { url: `http://localhost:${server.address().port}/`, close: () => server.close() };

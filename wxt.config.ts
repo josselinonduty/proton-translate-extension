@@ -30,6 +30,10 @@ export default defineConfig({
                 suggested_key: { default: 'Alt+Shift+T' },
                 description: 'Translate the selected text',
             },
+            'replace-selection': {
+                suggested_key: { default: 'Alt+Shift+R' },
+                description: 'Replace the selected text with its translation',
+            },
         },
         ...(browser === 'firefox' && {
             browser_specific_settings: {

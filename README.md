@@ -12,8 +12,10 @@ A browser extension (Chromium and Firefox) around [Proton Translate](https://tra
 - Icon next to selected text, opening the translation in place
 - Right-click: translate a selection, an image or a linked PDF / document
 - `Alt+Shift+T` translates the selection
+- `Alt+Shift+R`, or right-click *Replace selection with translation*, replaces the selected text of a field with its
+  translation into your *Write in* language (English by default); `Ctrl+Z` brings the original back
 - Toolbar popup for typed or pasted text
-- Settings: target language, selection icon
+- Settings: target language, *Write in* language, selection icon
 - No history
 
 ## Install
@@ -63,15 +65,17 @@ This depends on the site's markup. If Proton redesigns it, fix `src/site/site-do
 ```sh
 pnpm install
 pnpm dev            # or dev:firefox
-pnpm check && pnpm test
+pnpm check && pnpm test && pnpm knip
 pnpm build && pnpm e2e   # drives the real site with Brave; uses your visitor allowance
 pnpm zip && pnpm zip:firefox
 ```
 
 Builds land in `dist/`: load `dist/chrome-mv3` or `dist/firefox-mv3` to try them.
 
-To release, set the version in `package.json`, then push the matching tag (`v1.2.3`). The release signs the `.crx` with
-the `CRX_PRIVATE_KEY` secret: the key decides the extension's ID, so keep a copy of it.
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org): `feat:` and `fix:` decide the next
+version. On `main`, [release-please](https://github.com/googleapis/release-please) keeps a release pull request open
+with that version and its changelog; merging it publishes the release. The release signs the `.crx` with the
+`CRX_PRIVATE_KEY` secret: the key decides the extension's ID, so keep a copy of it.
 
 ## Licence and assets
 
