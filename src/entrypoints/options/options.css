@@ -7,4 +7,5 @@ section.padded { padding: 16px; }
 section.padded > h2 { padding: 0 0 4px; }
 p { margin: 0; }
 label { display: flex; align-items: center; gap: 10px; }
+label + label { margin-top: 12px; }
 input[type='checkbox'] { width: 16px; height: 16px; margin: 0; accent-color: var(--accent-fill); }

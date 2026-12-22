@@ -1,5 +1,5 @@
 // Drives the built extension against the real site. Signed out, this uses the visitor allowance: run it sparingly.
-// Usage: node e2e/run.mjs [steps…]   steps: popup language selection replace restart panel (default: all)
+// Usage: node e2e/run.mjs [steps…]   steps: popup language selection replace field restart panel (default: all)
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -7,7 +7,7 @@ import puppeteer from 'puppeteer-core';
 
 import { out, serveTestPage, sleep, translateSelection } from './common.mjs';
 
-const all = ['popup', 'language', 'selection', 'replace', 'restart', 'panel'];
+const all = ['popup', 'language', 'selection', 'replace', 'field', 'restart', 'panel'];
 const steps = process.argv.slice(2).length ? process.argv.slice(2) : all;
 const profile = mkdtempSync(join(tmpdir(), 'profile-'));
 const browser = await puppeteer.launch({
@@ -97,6 +97,31 @@ try {
         const undone = await page.$eval('#f', (el) => el.value);
         if (undone !== 'Bonne journée') throw new Error(`not undone: ${undone}`);
         return result;
+    });
+    // The button by a text area, then the right-click item on a single-line input, which has no button.
+    await step('field', async () => {
+        const page = await browser.newPage();
+        await page.goto(testPage.url);
+        await sleep(1_500);
+        const replaced = async (selector, text) => {
+            await page.waitForFunction((s, t) => document.querySelector(s).value !== t, { timeout: 70_000 }, selector, text);
+            return page.$eval(selector, (el) => el.value);
+        };
+        await page.focus('#a');
+        await sleep(1_000);
+        await page.screenshot({ path: join(out, 'field.png') });
+        // Under the field, right-aligned: its default padding leaves no room inside.
+        const box = await (await page.$('#a')).boundingBox();
+        await page.mouse.click(box.x + box.width - 14, box.y + box.height + 18);
+        const byButton = await replaced('#a', 'Merci pour votre aide.');
+        await page.focus('#f');
+        const found = await browser.waitForTarget((t) => t.type() === 'service_worker' && t.url().endsWith('background.js'));
+        const background = await found.worker();
+        await background.evaluate(async () => {
+            const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+            chrome.contextMenus.onClicked.dispatch({ menuItemId: 'field', frameId: 0 }, tab);
+        });
+        return `${byButton} / ${await replaced('#f', 'Bonne journée')}`;
     });
     // The background is stopped by the browser when idle; the hidden frame has to find the next one.
     await step('restart', async () => {

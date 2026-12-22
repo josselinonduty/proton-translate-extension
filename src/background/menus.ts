@@ -11,13 +11,14 @@ interface Handlers {
     onSelection: (tabId: number, text: string, frameId?: number) => void;
     onFile: (windowId: number | undefined, file: Promise<Handoff>) => void;
     onReplace: (tabId: number, frameId?: number) => void;
+    onField: (tabId: number, frameId?: number) => void;
 }
 
 /** The content script knows whether the field can take a translation; the menu only knows it is editable. */
 export const showReplaceMenu = (visible: boolean) =>
     void Promise.resolve(browser.contextMenus.update('replace', { visible })).catch(() => {});
 
-export const registerMenus = ({ onSelection, onFile, onReplace }: Handlers) => {
+export const registerMenus = ({ onSelection, onFile, onReplace, onField }: Handlers) => {
     browser.runtime.onInstalled.addListener(() => {
         browser.contextMenus.removeAll(() => {
             const title = (text: string) => `${text} with Proton Translate`;
@@ -28,6 +29,7 @@ export const registerMenus = ({ onSelection, onFile, onReplace }: Handlers) => {
                 contexts: ['editable'],
                 visible: false,
             });
+            browser.contextMenus.create({ id: 'field', title: 'Translate whole field', contexts: ['editable'] });
             browser.contextMenus.create({ id: 'image', title: title('Translate image'), contexts: ['image'] });
             browser.contextMenus.create({
                 id: 'link',
@@ -54,6 +56,12 @@ export const registerMenus = ({ onSelection, onFile, onReplace }: Handlers) => {
         if (info.menuItemId === 'replace') {
             if (tab?.id !== undefined) {
                 onReplace(tab.id, info.frameId);
+            }
+            return;
+        }
+        if (info.menuItemId === 'field') {
+            if (tab?.id !== undefined) {
+                onField(tab.id, info.frameId);
             }
             return;
         }

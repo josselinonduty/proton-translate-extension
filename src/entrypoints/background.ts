@@ -46,8 +46,14 @@ export default defineBackground(() => {
         void browser.tabs.sendMessage(tabId, message, frameId === undefined ? {} : { frameId }).catch(() => {});
     };
 
+    const translateField = (tabId: number, frameId?: number) => {
+        const message: Message = { type: 'translate-field' };
+        void browser.tabs.sendMessage(tabId, message, { frameId: frameId ?? 0 }).catch(() => {});
+    };
+
     registerMenus({
         onReplace: replaceSelection,
+        onField: translateField,
         onSelection: (tabId, text, frameId) => void translateSelection(tabId, text, frameId),
         onFile: panels.open,
     });

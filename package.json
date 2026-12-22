@@ -16,6 +16,7 @@
     "check": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "node e2e/run.mjs",
+    "e2e:field": "node e2e/field.mjs",
     "e2e:firefox": "node e2e/firefox.mjs",
     "knip": "knip",
     "postinstall": "wxt prepare"

@@ -14,8 +14,10 @@ A browser extension (Chromium and Firefox) around [Proton Translate](https://tra
 - `Alt+Shift+T` translates the selection
 - `Alt+Shift+R`, or right-click *Replace selection with translation*, replaces the selected text of a field with its
   translation into your *Write in* language (English by default); `Ctrl+Z` brings the original back
+- A button by the focused text area or rich text editor, or right-click *Translate whole field* on any field, replaces
+  all of its text with the translation into your *Write in* language; formatting is not kept, `Ctrl+Z` brings it back
 - Toolbar popup for typed or pasted text
-- Settings: target language, *Write in* language, selection icon
+- Settings: target language, *Write in* language, selection icon, field button
 - No history
 
 ## Install
@@ -67,6 +69,7 @@ pnpm install
 pnpm dev            # or dev:firefox
 pnpm check && pnpm test && pnpm knip
 pnpm build && pnpm e2e   # drives the real site with Brave; uses your visitor allowance
+pnpm build && pnpm e2e:field   # the field button on local pages, with a stand-in translation
 pnpm zip && pnpm zip:firefox
 ```
 
