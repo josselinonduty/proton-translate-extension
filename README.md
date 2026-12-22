@@ -1,4 +1,4 @@
-# Community Translate for Proton
+# Proton Translate Extension
 
 > **Unofficial community project.** Not affiliated with, endorsed by or supported by Proton AG. “Proton” and
 > “Proton Translate” are trademarks of Proton AG. Proton may ask at any time for this project to be taken down, or for
@@ -63,7 +63,7 @@ To release, set the version in `package.json`, then push the matching tag (`v1.2
 
 ## Licence and assets
 
-GPL-3.0-or-later. The language list, the icons, the mark and the "Translate" wordmark come from
+GPL-3.0-or-later. The language list, the icons, and the logo come from
 [ProtonMail/WebClients](https://github.com/ProtonMail/WebClients). Its code is GPL-3.0, but that licence does not cover
 the Proton Translate logo and name: they are Proton AG's trademarks, and Proton's terms require written permission to
 use them. Get it, or replace them, before making this repository public or submitting to a store.

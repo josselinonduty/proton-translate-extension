@@ -31,7 +31,7 @@ const Options = () => {
         <main>
             <header>
                 <Logo height={28} />
-                <span class="muted">Community extension settings</span>
+                <span class="muted">Extension settings</span>
             </header>
             <section class="surface">
                 <h2>Translate selections into</h2>
