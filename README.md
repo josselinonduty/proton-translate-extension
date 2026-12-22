@@ -72,8 +72,10 @@ pnpm zip && pnpm zip:firefox
 
 Builds land in `dist/`: load `dist/chrome-mv3` or `dist/firefox-mv3` to try them.
 
-To release, set the version in `package.json`, then push the matching tag (`v1.2.3`) on a commit of `main`. The release signs the `.crx` with
-the `CRX_PRIVATE_KEY` secret: the key decides the extension's ID, so keep a copy of it.
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org): `feat:` and `fix:` decide the next
+version. On `main`, [release-please](https://github.com/googleapis/release-please) keeps a release pull request open
+with that version and its changelog; merging it publishes the release. The release signs the `.crx` with the
+`CRX_PRIVATE_KEY` secret: the key decides the extension's ID, so keep a copy of it.
 
 ## Licence and assets
 
