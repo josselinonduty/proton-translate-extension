@@ -1,6 +1,6 @@
 // Drives the built extension against the real site. Signed out, this uses the visitor allowance: run it sparingly.
 // Usage: node e2e/run.mjs [steps…]   steps: popup language selection restart panel (default: all)
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import puppeteer from 'puppeteer-core';
@@ -8,11 +8,12 @@ import puppeteer from 'puppeteer-core';
 import { out, serveTestPage, sleep, translateSelection } from './common.mjs';
 
 const steps = process.argv.slice(2).length ? process.argv.slice(2) : ['popup', 'language', 'selection', 'restart', 'panel'];
+const profile = mkdtempSync(join(tmpdir(), 'profile-'));
 const browser = await puppeteer.launch({
     executablePath: process.env.CHROMIUM ?? '/usr/bin/brave-browser',
     headless: true,
     pipe: true,
-    userDataDir: mkdtempSync(join(tmpdir(), 'profile-')),
+    userDataDir: profile,
     enableExtensions: [resolve('dist/chrome-mv3')],
 });
 const testPage = await serveTestPage();
@@ -97,5 +98,6 @@ try {
 } finally {
     await browser.close();
     testPage.close();
+    rmSync(profile, { recursive: true, force: true });
 }
 process.exit(failed ? 1 : 0);

@@ -1,7 +1,7 @@
 {
   "name": "proton-translate-extension",
   "description": "Unofficial community browser extension for Proton Translate",
-  "version": "0.3.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "license": "GPL-3.0-or-later",
