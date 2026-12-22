@@ -14,7 +14,7 @@ export interface TranslateRequest {
 
 export type TranslateEvent =
     | { type: 'progress'; translation: string }
-    | { type: 'done'; translation: string; sourceLabel: string }
+    | { type: 'done'; translation: string; sourceLabel: string; source?: LanguageCode }
     | { type: 'error'; message: string };
 
 /** What the side panel is asked to translate. */

@@ -7,7 +7,11 @@ import type { TranslateEvent } from '../lib/protocol';
 export interface Translation {
     status: 'idle' | 'working' | 'done' | 'error';
     translation: string;
+    /** What was asked to be translated. */
+    text?: string;
     sourceLabel?: string;
+    /** The language of `text`, when the site named one of ours. */
+    source?: LanguageCode;
     error?: string;
 }
 
@@ -24,7 +28,8 @@ export const useTranslation = () => {
             if (event.type === 'progress') {
                 setState({ status: 'working', translation: event.translation });
             } else if (event.type === 'done') {
-                setState({ status: 'done', translation: event.translation, sourceLabel: event.sourceLabel });
+                const { translation, sourceLabel, source } = event;
+                setState({ status: 'done', translation, text, sourceLabel, source });
             } else {
                 setState({ status: 'error', translation: '', error: event.message });
             }
