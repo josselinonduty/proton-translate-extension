@@ -1,14 +1,12 @@
 import { browser } from 'wxt/browser';
 
-import { ENGINE_URL, SITE } from '../../lib/protocol';
+import { createEngineFrame } from '../../background/engine-host';
+import { type Message, SITE } from '../../lib/protocol';
 
-const frame = document.createElement('iframe');
-frame.src = ENGINE_URL;
-frame.style.cssText = 'width:1000px;height:800px';
-document.body.append(frame);
+const frame = createEngineFrame();
 
-browser.runtime.onMessage.addListener((message: { type?: string }) => {
+browser.runtime.onMessage.addListener((message: Message) => {
     if (message.type === 'wake-engine') {
-        frame.contentWindow?.postMessage({ type: 'wake-engine' }, SITE);
+        frame.contentWindow?.postMessage(message, SITE);
     }
 });

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { browser } from 'wxt/browser';
 
-import type { LanguageCode } from './languages';
-import type { TranslateEvent } from './protocol';
+import type { LanguageCode } from '../lib/languages';
+import type { TranslateEvent } from '../lib/protocol';
 
 export interface Translation {
     status: 'idle' | 'working' | 'done' | 'error';

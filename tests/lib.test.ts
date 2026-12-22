@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { allowFramingBy } from '../src/lib/csp';
-import { fileNameFor, toBase64 } from '../src/lib/fetch-file';
-import { displayName, normalizeLanguage } from '../src/lib/languages';
+import { allowFramingBy } from '../src/background/csp';
+import { fileNameFor } from '../src/background/fetch-file';
+import { fromBase64, toBase64 } from '../src/lib/base64';
+import { displayName, normalizeLanguage, searchLanguages, withRecent } from '../src/lib/languages';
 
 describe('allowFramingBy', () => {
     it('replaces who may frame the page and keeps the rest of the policy', () => {
@@ -30,6 +31,18 @@ describe('languages', () => {
     });
 });
 
+describe('language bar', () => {
+    it('adds a new language first and leaves a known one where it is', () => {
+        expect(withRecent(['fr', 'en', 'es'], 'de')).toEqual(['de', 'fr', 'en']);
+        expect(withRecent(['fr', 'en', 'es'], 'es')).toEqual(['fr', 'en', 'es']);
+    });
+
+    it('lists names starting with the search first', () => {
+        const name = (code: string) => displayName(code as 'en', 'en');
+        expect(searchLanguages(['id', 'en', 'de'], 'en', name)).toEqual(['en', 'id', 'de'].filter((c) => name(c).toLowerCase().includes('en')));
+    });
+});
+
 describe('files', () => {
     it('keeps a name that has an extension', () => {
         expect(fileNameFor('https://a.test/d/My%20file.pdf?x=1', 'application/pdf')).toBe('My file.pdf');
@@ -43,5 +56,6 @@ describe('files', () => {
     it('encodes bytes past the size of one chunk', () => {
         const bytes = new Uint8Array(100_000).map((_, index) => index % 251);
         expect(toBase64(bytes)).toBe(Buffer.from(bytes).toString('base64'));
+        expect(fromBase64(toBase64(bytes))).toEqual(bytes);
     });
 });

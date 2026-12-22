@@ -35,7 +35,17 @@ The extension loads the real site in frames of its own: the side panel, and a hi
 read from. Encryption and sign-in are the site's. To frame it, the extension rewrites the `frame-ancestors` part of the
 site's Content-Security-Policy, for its own frames only.
 
-This depends on the site's markup. If Proton redesigns it, fix `src/lib/site-dom.ts`.
+This depends on the site's markup. If Proton redesigns it, fix `src/site/site-dom.ts`.
+
+## Layout
+
+| Folder | What is there |
+| --- | --- |
+| `src/entrypoints` | The extension's scripts and pages |
+| `src/background` | Used by the background: the hidden frame, translations, side panels, menus |
+| `src/site` | Runs inside the site's own frames and reads or drives its markup |
+| `src/ui` | Components and hooks shared by the popup, bubble, panel and settings |
+| `src/lib` | Shared by all of the above: messages, settings, languages |
 
 ## Development
 
@@ -51,6 +61,11 @@ Builds land in `dist/`: load `dist/chrome-mv3` or `dist/firefox-mv3` to try them
 
 To release, set the version in `package.json`, then push the matching tag (`v1.2.3`).
 
-## Licence
+## Licence and assets
 
-GPL-3.0-or-later. Language list from Proton's [WebClients](https://github.com/ProtonMail/WebClients) (GPL-3.0).
+GPL-3.0-or-later. The language list, the icons, the mark and the "Translate" wordmark come from
+[ProtonMail/WebClients](https://github.com/ProtonMail/WebClients). Its code is GPL-3.0, but that licence does not cover
+the Proton Translate logo and name: they are Proton AG's trademarks, and Proton's terms require written permission to
+use them. Get it, or replace them, before making this repository public or submitting to a store.
+
+The Inter typeface is under the SIL Open Font License.

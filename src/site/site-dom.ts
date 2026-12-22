@@ -1,5 +1,5 @@
 /** Everything the extension knows about the site's markup, in one place: a redesign of the site is fixed here. */
-import { type LanguageCode, LANGUAGES, displayName } from './languages';
+import { type LanguageCode, LANGUAGES, displayName } from '../lib/languages';
 
 export const SELECTORS = {
     input: '.translate-text__input',

@@ -1,5 +1,6 @@
 /** Runs inside the side panel's frame: puts what was right-clicked or selected into the site. */
-import type { Handoff } from './protocol';
+import { fromBase64 } from '../lib/base64';
+import type { Handoff } from '../lib/protocol';
 import { SELECTORS, chooseTarget, find, setText, waitFor } from './site-dom';
 
 const openMode = async (index: number) => {
@@ -29,9 +30,8 @@ export const receive = async (handoff: Handoff): Promise<boolean> => {
     if (!input) {
         return false;
     }
-    const bytes = Uint8Array.from(atob(handoff.data), (char) => char.charCodeAt(0));
     const transfer = new DataTransfer();
-    transfer.items.add(new File([bytes], handoff.name, { type: handoff.mime }));
+    transfer.items.add(new File([fromBase64(handoff.data)], handoff.name, { type: handoff.mime }));
     input.files = transfer.files;
     input.dispatchEvent(new Event('change', { bubbles: true }));
     return true;

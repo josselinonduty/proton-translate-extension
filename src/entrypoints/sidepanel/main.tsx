@@ -2,9 +2,11 @@ import { render } from 'preact';
 import { useCallback, useEffect, useState } from 'preact/hooks';
 import { browser } from 'wxt/browser';
 
-import '../../assets/ui.css';
+import '../../assets/page.css';
 import './sidepanel.css';
-import { PANEL_URL } from '../../lib/protocol';
+import { sendMessage } from '../../lib/extension';
+import { type Message, PANEL_URL } from '../../lib/protocol';
+import { Icon } from '../../ui/icons';
 
 const Panel = () => {
     const [frame, setFrame] = useState<number>();
@@ -12,7 +14,7 @@ const Panel = () => {
 
     const load = useCallback(async () => {
         setNotice(undefined);
-        const ready = await browser.runtime.sendMessage({ type: 'prepare-frame' });
+        const ready = await sendMessage({ type: 'prepare-frame' });
         if (ready) {
             setFrame(Date.now());
         } else {
@@ -22,13 +24,15 @@ const Panel = () => {
 
     useEffect(() => {
         void load();
-        void browser.storage.session.get('panelError').then(({ panelError }) => {
-            if (typeof panelError === 'string') {
-                setNotice(panelError);
+        /** Left by the background for whichever panel is, or gets, opened. */
+        const showError = (error: unknown) => {
+            if (typeof error === 'string') {
+                setNotice(error);
                 void browser.storage.session.remove('panelError');
             }
-        });
-        const onMessage = (message: { type?: string; kind?: string }) => {
+        };
+        void browser.storage.session.get('panelError').then(({ panelError }) => showError(panelError));
+        const onMessage = (message: Message) => {
             if (message.type === 'reload-panel') {
                 void load();
             } else if (message.type === 'handoff-failed') {
@@ -39,12 +43,7 @@ const Panel = () => {
                 );
             }
         };
-        const onStorage = (changes: Record<string, { newValue?: unknown }>) => {
-            if (typeof changes.panelError?.newValue === 'string') {
-                setNotice(changes.panelError.newValue);
-                void browser.storage.session.remove('panelError');
-            }
-        };
+        const onStorage = (changes: Record<string, { newValue?: unknown }>) => showError(changes.panelError?.newValue);
         browser.runtime.onMessage.addListener(onMessage);
         browser.storage.session.onChanged.addListener(onStorage);
         return () => {
@@ -55,19 +54,13 @@ const Panel = () => {
 
     return (
         <>
-            <header class="row">
-                <span class="muted grow">Unofficial community extension</span>
-                <button type="button" onClick={() => void browser.runtime.sendMessage({ type: 'sign-in' })}>
-                    Sign in
-                </button>
-                <button type="button" title="Reload" aria-label="Reload" onClick={() => void load()}>
-                    ↻
-                </button>
-            </header>
             {notice && (
-                <p class="notice" role="alert">
-                    {notice}
-                </p>
+                <div class="notice" role="alert">
+                    <span>{notice}</span>
+                    <button type="button" class="icon-button" title="Reload" aria-label="Reload" onClick={() => void load()}>
+                        <Icon name="reload" />
+                    </button>
+                </div>
             )}
             {frame !== undefined && (
                 <iframe

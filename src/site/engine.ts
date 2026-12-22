@@ -1,5 +1,5 @@
 /** Runs inside the hidden frame: types the text into the site and reads the translation back. */
-import type { TranslateEvent, TranslateRequest } from './protocol';
+import type { TranslateEvent, TranslateRequest } from '../lib/protocol';
 import { SELECTORS, chooseTarget, detectSource, find, setText, sleep, sourceLabel, waitFor } from './site-dom';
 
 /** How long the output has to stay the same, with nothing in progress, to be the whole translation. */
@@ -13,14 +13,14 @@ export const runTranslation = async (
 ) => {
     const input = await waitFor(() => find<HTMLTextAreaElement>(SELECTORS.input), 20_000);
     if (!input) {
-        return emit({ type: 'error', code: 'unavailable', message: 'Proton Translate did not load.' });
+        return emit({ type: 'error', message: 'Proton Translate did not load.' });
     }
     // Emptied first, so the previous translation can't be read as this one's.
     setText(input, '');
     await waitFor(() => !find(SELECTORS.output), 3_000);
     detectSource();
     if (!(await chooseTarget(target))) {
-        return emit({ type: 'error', code: 'unavailable', message: 'That language could not be selected.' });
+        return emit({ type: 'error', message: 'That language could not be selected.' });
     }
     if (isStale()) {
         return;
@@ -34,9 +34,8 @@ export const runTranslation = async (
         await sleep(150);
         const notice = find(`${SELECTORS.result} ${SELECTORS.notice}`);
         if (notice) {
-            const isProblem = notice.getAttribute('role') === 'alert';
             const message = notice.innerText.replace(/\s*\n\s*/g, ' ').trim();
-            return emit({ type: 'error', code: isProblem ? 'site' : 'limit', message });
+            return emit({ type: 'error', message });
         }
         const translation = find(SELECTORS.output)?.innerText.trim() ?? '';
         const busy = find(SELECTORS.result)?.getAttribute('aria-busy') === 'true';
@@ -49,6 +48,6 @@ export const runTranslation = async (
         }
     }
     if (!isStale()) {
-        emit({ type: 'error', code: 'timeout', message: 'Proton Translate took too long to answer.' });
+        emit({ type: 'error', message: 'Proton Translate took too long to answer.' });
     }
 };

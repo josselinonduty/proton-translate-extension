@@ -1,0 +1,9 @@
+/* For the extension's own pages: the theme, and the site's typeface as a file they can load. */
+@import './ui.css';
+
+@font-face {
+    font-family: 'InterVariable';
+    font-weight: 100 900;
+    font-display: swap;
+    src: url('/fonts/InterVariable.woff2') format('woff2');
+}

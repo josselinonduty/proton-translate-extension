@@ -1,7 +1,8 @@
-import type { Handoff } from './protocol';
+import { toBase64 } from '../lib/base64';
+import type { Handoff } from '../lib/protocol';
 
 /** The site's own largest limit, for PDFs on paid plans. */
-export const MAX_FILE_BYTES = 50 * 1024 * 1024;
+const MAX_FILE_BYTES = 50 * 1024 * 1024;
 
 const EXTENSIONS: Record<string, string> = {
     'image/jpeg': '.jpg',
@@ -25,14 +26,6 @@ export const fileNameFor = (url: string, mime: string): string => {
         return name;
     }
     return `${name || 'file'}${extension ?? ''}`;
-};
-
-export const toBase64 = (bytes: Uint8Array): string => {
-    let binary = '';
-    for (let start = 0; start < bytes.length; start += 0x8000) {
-        binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000));
-    }
-    return btoa(binary);
 };
 
 export const fetchFile = async (kind: 'image' | 'document', url: string): Promise<Handoff> => {

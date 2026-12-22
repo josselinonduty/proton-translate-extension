@@ -1,7 +1,8 @@
 import { browser } from 'wxt/browser';
 
+import { extensionOrigin } from '../lib/extension';
+import { SITE } from '../lib/protocol';
 import { allowFramingBy } from './csp';
-import { SITE } from './protocol';
 
 const RULE_ID = 1;
 
@@ -10,7 +11,7 @@ const RULE_ID = 1;
  * loads, and keeps the rest of the site's Content-Security-Policy as the server sends it today.
  */
 export const installFrameRule = async () => {
-    const origin = browser.runtime.getURL('/').replace(/\/$/, '');
+    const origin = extensionOrigin();
     const response = await fetch(`${SITE}/`, { cache: 'no-store' });
     const policy = response.headers.get('content-security-policy');
     if (!response.ok || !policy) {

@@ -44,3 +44,22 @@ export const displayName = (code: LanguageCode, locale: string): string => {
         return LANGUAGES[code];
     }
 };
+
+/** The tabs of the language bar. A language already there keeps its place, so tabs don't move under the pointer. */
+export const withRecent = (recent: LanguageCode[], code: LanguageCode, size = 3): LanguageCode[] =>
+    recent.includes(code) ? recent : [code, ...recent].slice(0, size);
+
+/** Names that start with what is typed come first: Enter picks the first. */
+export const searchLanguages = (
+    codes: LanguageCode[],
+    query: string,
+    name: (code: LanguageCode) => string
+): LanguageCode[] => {
+    const typed = query.trim().toLowerCase();
+    if (!typed) {
+        return codes;
+    }
+    const found = codes.filter((code) => name(code).toLowerCase().includes(typed));
+    const starts = (code: LanguageCode) => name(code).toLowerCase().startsWith(typed);
+    return [...found.filter(starts), ...found.filter((code) => !starts(code))];
+};

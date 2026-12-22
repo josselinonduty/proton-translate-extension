@@ -1,16 +1,16 @@
 import { browser } from 'wxt/browser';
 import { defineContentScript } from 'wxt/utils/define-content-script';
 
-import { runTranslation } from '../lib/engine';
-import { receive } from '../lib/handoff';
-import { ENGINE_URL, type Handoff, type Message, PANEL_URL, type TranslateRequest } from '../lib/protocol';
-import { SELECTORS, find, waitFor } from '../lib/site-dom';
-
-const send = <T = unknown>(message: Message): Promise<T> => browser.runtime.sendMessage(message);
+import { extensionOrigin, sendMessage } from '../lib/extension';
+import { ENGINE_URL, type Handoff, PANEL_URL, type TranslateRequest } from '../lib/protocol';
+import { runTranslation } from '../site/engine';
+import { receive } from '../site/handoff';
+import { SELECTORS, find, waitFor } from '../site/site-dom';
 
 const runEngine = () => {
     let port: ReturnType<typeof browser.runtime.connect> | undefined;
     let current = 0;
+    let queue: Promise<unknown> = Promise.resolve();
     const connect = () => {
         if (port) {
             return;
@@ -21,16 +21,20 @@ const runEngine = () => {
         });
         port.onMessage.addListener((job: TranslateRequest & { jobId: number }) => {
             current = job.jobId;
-            void runTranslation(
-                job,
-                (event) => port?.postMessage({ jobId: job.jobId, event }),
-                () => current !== job.jobId
-            );
+            const isStale = () => current !== job.jobId;
+            // One at a time: two would work the site's language list at once, and one would close what the other opened.
+            queue = queue
+                .then(() =>
+                    isStale()
+                        ? undefined
+                        : runTranslation(job, (event) => port?.postMessage({ jobId: job.jobId, event }), isStale)
+                )
+                .catch(() => {});
         });
     };
-    const extensionOrigin = browser.runtime.getURL('/').replace(/\/$/, '');
+    const origin = extensionOrigin();
     window.addEventListener('message', (event) => {
-        if (event.origin === extensionOrigin && event.data?.type === 'wake-engine') {
+        if (event.origin === origin && event.data?.type === 'wake-engine') {
             connect();
         }
     });
@@ -45,14 +49,14 @@ const runPanel = () => {
             if ((event.target as Element).closest?.(SELECTORS.signIn)) {
                 event.preventDefault();
                 event.stopImmediatePropagation();
-                void send({ type: 'sign-in' });
+                void sendMessage({ type: 'sign-in' });
             }
         },
         true
     );
     const handle = async (handoff: Handoff) => {
         if (!(await receive(handoff))) {
-            void send({ type: 'handoff-failed', kind: handoff.kind });
+            void sendMessage({ type: 'handoff-failed', kind: handoff.kind });
         }
     };
     const connect = () => {
@@ -61,7 +65,7 @@ const runPanel = () => {
         port.onDisconnect.addListener(() => setTimeout(connect, 1_000));
     };
     connect();
-    void send<Handoff | null>({ type: 'take-handoff' }).then((handoff) => handoff && handle(handoff));
+    void sendMessage<Handoff | null>({ type: 'take-handoff' }).then((handoff) => handoff && handle(handoff));
 };
 
 /** A tab on the site itself: report sign-ins and sign-outs, and start the sign-in the panel asked for. */
@@ -75,12 +79,12 @@ const watchTab = async () => {
     const report = () => {
         if (signature() !== reported) {
             reported = signature();
-            void send({ type: 'session', signature: reported });
+            void sendMessage({ type: 'session', signature: reported });
         }
     };
     report();
     setInterval(report, 2_000);
-    if (await send<boolean>({ type: 'take-sign-in' })) {
+    if (await sendMessage<boolean>({ type: 'take-sign-in' })) {
         (await waitFor(() => find<HTMLButtonElement>(SELECTORS.signIn), 15_000))?.click();
     }
 };

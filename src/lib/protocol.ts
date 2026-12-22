@@ -12,24 +12,27 @@ export interface TranslateRequest {
     target: LanguageCode;
 }
 
-export type ErrorCode = 'limit' | 'site' | 'unavailable' | 'timeout' | 'superseded';
-
 export type TranslateEvent =
     | { type: 'progress'; translation: string }
     | { type: 'done'; translation: string; sourceLabel: string }
-    | { type: 'error'; code: ErrorCode; message: string };
+    | { type: 'error'; message: string };
 
 /** What the side panel is asked to translate. */
 export type Handoff =
     | { kind: 'text'; text: string; target: LanguageCode }
     | { kind: 'image' | 'document'; name: string; mime: string; data: string };
 
+/** Every one-off message, whichever way it goes. */
 export type Message =
     | { type: 'prepare-frame' }
+    | { type: 'font' }
     | { type: 'open-panel'; handoff?: Handoff }
     | { type: 'deliver'; handoff: Handoff }
     | { type: 'handoff-failed'; kind: Handoff['kind'] }
     | { type: 'sign-in' }
     | { type: 'take-sign-in' }
     | { type: 'take-handoff' }
-    | { type: 'session'; signature: string };
+    | { type: 'session'; signature: string }
+    | { type: 'wake-engine' }
+    | { type: 'reload-panel' }
+    | { type: 'show-bubble'; text?: string };
