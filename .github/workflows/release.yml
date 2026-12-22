@@ -28,6 +28,14 @@ jobs:
             - run: pnpm test
             - run: pnpm zip
             - run: pnpm zip:firefox
+            - name: Sign for Chromium
+              env:
+                  CRX_PRIVATE_KEY: ${{ secrets.CRX_PRIVATE_KEY }}
+              run: |
+                  key="$RUNNER_TEMP/key.pem"
+                  (umask 077 && printf '%s\n' "$CRX_PRIVATE_KEY" > "$key")
+                  CRX_KEY="$key" scripts/pack-crx.sh
+                  rm "$key"
             # Release Firefox only installs signed add-ons. With Mozilla API keys, this signs an unlisted .xpi.
             - name: Sign for Firefox
               if: env.AMO_KEY != ''
@@ -39,4 +47,4 @@ jobs:
                   GH_TOKEN: ${{ github.token }}
               run: |
                   shopt -s nullglob
-                  gh release create "$GITHUB_REF_NAME" --generate-notes dist/*.zip dist/signed/*.xpi
+                  gh release create "$GITHUB_REF_NAME" --generate-notes dist/*.zip dist/*.crx dist/updates.xml dist/signed/*.xpi

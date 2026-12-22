@@ -21,6 +21,10 @@ export default defineConfig({
         // <all_urls> covers the selection icon and reading the image or document you right-click.
         host_permissions: ['<all_urls>'],
         action: { default_title: 'Proton Translate Extension' },
+        // Where an installed .crx looks for its next version.
+        ...(browser !== 'firefox' && {
+            update_url: 'https://github.com/josselinonduty/proton-translate-extension/releases/latest/download/updates.xml',
+        }),
         commands: {
             'translate-selection': {
                 suggested_key: { default: 'Alt+Shift+T' },

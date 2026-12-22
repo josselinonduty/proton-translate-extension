@@ -18,6 +18,17 @@ A browser extension (Chromium and Firefox) around [Proton Translate](https://tra
 
 ## Install
 
+### Chrome on Linux, with updates
+
+```sh
+sudo mkdir -p /usr/share/google-chrome/extensions
+echo '{"external_update_url":"https://github.com/josselinonduty/proton-translate-extension/releases/latest/download/updates.xml"}' | sudo tee /usr/share/google-chrome/extensions/lkmoliflafhjcngojpaccmoihndjgjfl.json
+```
+
+Then restart Chrome. To uninstall, delete that file.
+
+### Other browsers and systems
+
 Download the zip for your browser from the latest GitHub release.
 
 - **Chromium** (Chrome, Brave, Edge): unzip, open `chrome://extensions`, enable *Developer mode*, *Load unpacked*.
@@ -59,13 +70,14 @@ pnpm zip && pnpm zip:firefox
 
 Builds land in `dist/`: load `dist/chrome-mv3` or `dist/firefox-mv3` to try them.
 
-To release, set the version in `package.json`, then push the matching tag (`v1.2.3`).
+To release, set the version in `package.json`, then push the matching tag (`v1.2.3`). The release signs the `.crx` with
+the `CRX_PRIVATE_KEY` secret: the key decides the extension's ID, so keep a copy of it.
 
 ## Licence and assets
 
 GPL-3.0-or-later. The language list, the icons, and the logo come from
 [ProtonMail/WebClients](https://github.com/ProtonMail/WebClients). Its code is GPL-3.0, but that licence does not cover
 the Proton Translate logo and name: they are Proton AG's trademarks, and Proton's terms require written permission to
-use them. Get it, or replace them, before making this repository public or submitting to a store.
+use them, and this project has not been given it.
 
 The Inter typeface is under the SIL Open Font License.
