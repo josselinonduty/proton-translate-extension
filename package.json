@@ -16,6 +16,8 @@
     "check": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "node e2e/run.mjs",
+    "e2e:firefox": "node e2e/firefox.mjs",
+    "knip": "knip",
     "postinstall": "wxt prepare"
   },
   "dependencies": {
@@ -24,6 +26,7 @@
   "devDependencies": {
     "@preact/preset-vite": "^2.10.6",
     "@types/node": "^24.19.5",
+    "knip": "^6.57.0",
     "puppeteer-core": "^26.3.0",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2",
