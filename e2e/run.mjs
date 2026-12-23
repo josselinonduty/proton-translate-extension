@@ -1,5 +1,6 @@
 // Drives the built extension against the real site. Signed out, this uses the visitor allowance: run it sparingly.
-// Usage: node e2e/run.mjs [steps…]   steps: popup language selection replace restart panel (default: all)
+// Usage: node e2e/run.mjs [steps…]   steps: popup swap language selection replace field restart panel sites (default: all)
+// `sites` alone translates nothing, so it costs nothing.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -7,7 +8,7 @@ import puppeteer from 'puppeteer-core';
 
 import { out, serveTestPage, sleep, translateSelection } from './common.mjs';
 
-const all = ['popup', 'language', 'selection', 'replace', 'restart', 'panel'];
+const all = ['popup', 'swap', 'language', 'selection', 'replace', 'field', 'restart', 'panel', 'sites'];
 const steps = process.argv.slice(2).length ? process.argv.slice(2) : all;
 const profile = mkdtempSync(join(tmpdir(), 'profile-'));
 const browser = await puppeteer.launch({
@@ -37,13 +38,17 @@ try {
     const popup = await browser.newPage();
     await popup.goto(`${base}/popup.html`);
     await popup.waitForSelector('textarea');
+    const type = (text) => popup.$eval('textarea', (el, value) => {
+        el.value = value;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+    }, text);
     const translate = async (text) => {
         await popup.bringToFront();
-        await popup.$eval('textarea', (el, value) => {
-            el.value = value;
-            el.dispatchEvent(new Event('input', { bubbles: true }));
-        }, text);
+        await type(text);
         await popup.click('button.primary');
+        return translated();
+    };
+    const translated = async () => {
         const handle = await popup.waitForFunction(() => {
             const error = document.querySelector('[role=alert]')?.textContent;
             const done = document.querySelector('[aria-label="Copy translation"]');
@@ -61,6 +66,34 @@ try {
     };
     await choose('en');
     await step('popup', () => translate('Bonjour à tous.\nLa réunion commence à midi.'));
+    // Follows on from `popup`, which leaves a French text translated into English.
+    await step('swap', async () => {
+        const swap = '[aria-label="Swap languages"]';
+        const stored = () => popup.evaluate(async () => (await chrome.storage.local.get('target')).target);
+        const state = () => popup.evaluate(() => ({
+            text: document.querySelector('textarea').value,
+            target: document.querySelector('.tab[aria-pressed="true"]').textContent,
+        }));
+        const swapOnce = async (language) => {
+            const translation = await popup.$eval('.output', (el) => el.textContent);
+            const text = await popup.$eval('textarea', (el) => el.value);
+            await popup.click(`${swap}:enabled`);
+            await sleep(500);
+            const result = await translated();
+            if (result !== text.trim()) throw new Error(`output: ${result}`);
+            const now = await state();
+            if (now.text !== translation) throw new Error(`text box: ${now.text}`);
+            if (now.target !== language) throw new Error(`target: ${now.target}`);
+            if ((await stored()) !== 'en') throw new Error(`setting changed: ${await stored()}`);
+            return result;
+        };
+        const original = await popup.$eval('textarea', (el) => el.value);
+        await type(`${original} Merci.`);
+        await popup.waitForSelector(`${swap}:disabled`, { timeout: 5_000 });
+        await type(original);
+        await swapOnce('French');
+        return swapOnce('English');
+    });
     await step('language', async () => {
         await choose('de');
         const result = await translate('Où est la gare ?');
@@ -98,6 +131,31 @@ try {
         if (undone !== 'Bonne journée') throw new Error(`not undone: ${undone}`);
         return result;
     });
+    // The button by a text area, then the right-click item on a single-line input, which has no button.
+    await step('field', async () => {
+        const page = await browser.newPage();
+        await page.goto(testPage.url);
+        await sleep(1_500);
+        const replaced = async (selector, text) => {
+            await page.waitForFunction((s, t) => document.querySelector(s).value !== t, { timeout: 70_000 }, selector, text);
+            return page.$eval(selector, (el) => el.value);
+        };
+        await page.focus('#a');
+        await sleep(1_000);
+        await page.screenshot({ path: join(out, 'field.png') });
+        // Under the field, right-aligned: its default padding leaves no room inside.
+        const box = await (await page.$('#a')).boundingBox();
+        await page.mouse.click(box.x + box.width - 14, box.y + box.height + 18);
+        const byButton = await replaced('#a', 'Merci pour votre aide.');
+        await page.focus('#f');
+        const found = await browser.waitForTarget((t) => t.type() === 'service_worker' && t.url().endsWith('background.js'));
+        const background = await found.worker();
+        await background.evaluate(async () => {
+            const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+            chrome.contextMenus.onClicked.dispatch({ menuItemId: 'field', frameId: 0 }, tab);
+        });
+        return `${byButton} / ${await replaced('#f', 'Bonne journée')}`;
+    });
     // The background is stopped by the browser when idle; the hidden frame has to find the next one.
     await step('restart', async () => {
         const session = await popup.createCDPSession();
@@ -120,6 +178,67 @@ try {
         await sleep(2_000);
         await page.screenshot({ path: join(out, 'panel.png') });
         return frame.$eval('.translate-text__output', (el) => el.innerText);
+    });
+    // The icon's element is in the page only while it shows, which is all that needs checking: nothing is translated.
+    await step('sites', async () => {
+        const page = await browser.newPage();
+        await page.goto(testPage.url);
+        await sleep(1_500);
+        const hasIcon = async () => {
+            await page.bringToFront();
+            await page.mouse.click(5, 5);
+            const box = await (await page.$('#t')).boundingBox();
+            await page.mouse.click(box.x + 40, box.y + box.height / 2, { count: 3 });
+            await sleep(1_000);
+            return Boolean(await page.$('pt-translate'));
+        };
+        const expect = (isTrue, what) => {
+            if (!isTrue) throw new Error(what);
+        };
+        expect(await hasIcon(), 'no icon to begin with');
+        // Loaded again behind the test page, the popup takes it for the current tab, as when opened from the toolbar.
+        await popup.reload();
+        // Polled on a timer: a page behind another draws no frames to wait on, or to take a picture of.
+        await popup.waitForFunction(() => document.querySelector('.site [aria-checked="true"]'), { polling: 200 });
+        await popup.$eval('.site [role="switch"]', (el) => el.click());
+        await sleep(500);
+        expect(!(await page.$('pt-translate')), 'the icon stayed');
+        await popup.bringToFront();
+        await popup.screenshot({ path: join(out, 'site-off.png') });
+        expect(!(await hasIcon()), 'an icon on a disabled site');
+        await page.focus('#a');
+        await sleep(1_000);
+        expect(!(await page.$('pt-translate')), 'a field button on a disabled site');
+        // A frame from elsewhere goes by the site of the tab.
+        await page.evaluate((url) => {
+            const frame = document.createElement('iframe');
+            frame.src = url;
+            document.body.append(frame);
+        }, testPage.url.replace('localhost', '127.0.0.1'));
+        const frame = await page.waitForFrame((f) => f.url().includes('127.0.0.1'));
+        await sleep(1_500);
+        const hasFrameIcon = async () => {
+            await page.bringToFront();
+            await page.mouse.click(5, 5);
+            const sentence = await frame.waitForSelector('#t');
+            await sentence.scrollIntoView();
+            const box = await sentence.boundingBox();
+            await page.mouse.click(box.x + 40, box.y + box.height / 2, { count: 3 });
+            await sleep(1_000);
+            return Boolean(await frame.$('pt-translate'));
+        };
+        expect(!(await hasFrameIcon()), 'an icon in a frame of a disabled site');
+
+        const options = await browser.newPage();
+        await options.goto(`${base}/options.html`);
+        const remove = await options.waitForSelector('[aria-label="Remove localhost"]');
+        await options.screenshot({ path: join(out, 'sites.png'), fullPage: true });
+        await remove.click();
+        await options.waitForFunction(() => !document.querySelector('.sites'));
+        await options.close();
+        expect(await hasIcon(), 'no icon once the site is removed');
+        expect(await hasFrameIcon(), 'no icon in the frame once the site is removed');
+        return 'see site-off.png and sites.png';
     });
     console.log('screenshots in', out);
 } finally {

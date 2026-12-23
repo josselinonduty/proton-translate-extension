@@ -11,7 +11,8 @@ export const serveTestPage = async () => {
     const server = createServer((_, response) => {
         response.setHeader('content-type', 'text/html; charset=utf-8');
         response.end('<p id=t style="font-size:20px;margin:40px">Nous partirons demain matin.</p>'
-            + '<input id=f value="Bonne journée" style="margin:0 40px">');
+            + '<input id=f value="Bonne journée" style="margin:0 40px">'
+            + '<textarea id=a style="display:block;margin:40px;width:300px;height:80px">Merci pour votre aide.</textarea>');
     });
     await new Promise((done) => server.listen(0, done));
     return { url: `http://localhost:${server.address().port}/`, close: () => server.close() };

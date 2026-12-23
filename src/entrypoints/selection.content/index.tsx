@@ -5,9 +5,11 @@ import { defineContentScript } from 'wxt/utils/define-content-script';
 import { sendMessage } from '../../lib/extension';
 import type { Message } from '../../lib/protocol';
 import { loadSettings } from '../../lib/settings';
+import { watchSiteButtons } from '../../lib/site-buttons';
 import { Mark } from '../../ui/Logo';
 import { Card } from './Card';
-import { findSelection, holdsFocus } from './field';
+import { findSelection, focused, holdsFocus, moveTo, parentOf } from './field';
+import { createFieldButton } from './field-button';
 import { createReplacer } from './replacer';
 import { type Anchor, readSelection } from './selection';
 import { loadFont, styles } from './styles';
@@ -30,8 +32,11 @@ export default defineContentScript({
         let isOpen = false;
 
         const place = (x: number, y: number, width: number, height: number) => {
-            root.style.left = `${Math.max(8, Math.min(x, innerWidth - width - 8))}px`;
-            root.style.top = `${Math.max(8, Math.min(y, innerHeight - height - 8))}px`;
+            moveTo(
+                root,
+                Math.max(8, Math.min(x, innerWidth - width - 8)),
+                Math.max(8, Math.min(y, innerHeight - height - 8))
+            );
         };
         let focusBefore: HTMLElement | undefined;
         let watcher: ResizeObserver | undefined;
@@ -52,8 +57,15 @@ export default defineContentScript({
             if (!container.isConnected) {
                 shadow.append(container);
             }
-            if (!host.isConnected) {
-                document.documentElement.append(host);
+            // Everything outside a modal dialog is under it and inert: we go in the one being written in.
+            let dialog = focused();
+            while (dialog && !dialog.matches('dialog:modal')) {
+                dialog = parentOf(dialog);
+            }
+            const parent = dialog ?? document.documentElement;
+            // Focus in our own card says nothing of where the page's is.
+            if (!host.isConnected || (focused() !== host && host.parentNode !== parent)) {
+                parent.append(host);
             }
         };
         const release = () => {
@@ -62,6 +74,11 @@ export default defineContentScript({
             }
         };
         const replacer = createReplacer(ctx, mount, release);
+        const translateField = () => {
+            close();
+            replacer.start(true);
+        };
+        const fieldButton = createFieldButton(ctx, shadow, mount, release, translateField);
         const openCard = ({ text, x, top, bottom }: Anchor) => {
             close();
             isOpen = true;
@@ -92,6 +109,17 @@ export default defineContentScript({
 
         const isOwn = (event: Event) => event.composedPath().includes(host);
 
+        // Off until the answer is in, so nothing flashes on a site that has its buttons turned off.
+        let hasButtons = false;
+        const unwatchSite = watchSiteButtons((isOn) => {
+            hasButtons = isOn;
+            fieldButton.setSiteOn(isOn);
+            // The icon goes; a card already open was asked for, and stays.
+            if (!isOn && !isOpen) {
+                close();
+            }
+        });
+
         ctx.addEventListener(document, 'mouseup', (event) => {
             if (!event.isTrusted || isOwn(event) || event.button !== 0) {
                 return;
@@ -99,7 +127,7 @@ export default defineContentScript({
             // After the click has had its effect on the selection.
             ctx.setTimeout(async () => {
                 const anchor = readSelection();
-                if (isOpen || !anchor || !(await loadSettings()).showIcon) {
+                if (isOpen || !anchor || !(await loadSettings()).showIcon || !hasButtons) {
                     return;
                 }
                 mount();
@@ -155,6 +183,10 @@ export default defineContentScript({
                 }
                 return;
             }
+            if (message.type === 'translate-field') {
+                translateField();
+                return;
+            }
             if (message.type !== 'show-bubble') {
                 return;
             }
@@ -170,6 +202,8 @@ export default defineContentScript({
         ctx.onInvalidated(() => {
             close();
             replacer.remove();
+            fieldButton.remove();
+            unwatchSite();
         });
     },
 });

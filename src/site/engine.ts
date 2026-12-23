@@ -1,4 +1,5 @@
 /** Runs inside the hidden frame: types the text into the site and reads the translation back. */
+import { languageIn } from '../lib/languages';
 import type { TranslateEvent, TranslateRequest } from '../lib/protocol';
 import { SELECTORS, chooseTarget, detectSource, find, setText, sleep, sourceLabel, waitFor } from './site-dom';
 
@@ -22,6 +23,8 @@ export const runTranslation = async (
     if (!(await chooseTarget(target))) {
         return emit({ type: 'error', message: 'That language could not be selected.' });
     }
+    // Choosing the source language as target makes the site swap the two, which leaves a source pinned.
+    detectSource();
     if (isStale()) {
         return;
     }
@@ -44,7 +47,9 @@ export const runTranslation = async (
             since = Date.now();
             emit({ type: 'progress', translation });
         } else if (translation && !busy && Date.now() - since >= SETTLED) {
-            return emit({ type: 'done', translation, sourceLabel: sourceLabel() });
+            const label = sourceLabel();
+            const source = languageIn(label, document.documentElement.lang || 'en');
+            return emit({ type: 'done', translation, sourceLabel: label, source });
         }
     }
     if (!isStale()) {
