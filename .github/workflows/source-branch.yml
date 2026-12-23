@@ -1,0 +1,25 @@
+# Only dev and Release Please may open pull requests to main. Require the "source-branch" check in the main ruleset.
+# Workflows do not start on pull requests opened with the workflow's own token, so dev-pr.yml and release-please.yml
+# post a status with the same name on those.
+name: Source Branch
+
+on:
+    pull_request:
+        branches: [main]
+        types: [opened, synchronize, reopened, edited]
+
+permissions: {}
+
+jobs:
+    source-branch:
+        runs-on: ubuntu-latest
+        steps:
+            - env:
+                  HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+                  HEAD: ${{ github.head_ref }}
+              run: |
+                  if [[ "$HEAD_REPO" == "$GITHUB_REPOSITORY" ]]; then
+                      [[ "$HEAD" == dev || "$HEAD" == release-please--branches--main* ]] && exit 0
+                  fi
+                  echo "::error::Pull requests to main must come from dev. Retarget this one to dev."
+                  exit 1
