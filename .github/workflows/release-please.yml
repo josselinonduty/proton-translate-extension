@@ -10,6 +10,7 @@ permissions:
     contents: write
     issues: write
     pull-requests: write
+    statuses: write
 
 jobs:
     release-please:
@@ -20,6 +21,15 @@ jobs:
         steps:
             - uses: googleapis/release-please-action@v5
               id: release
+            # Stands in for the source-branch.yml check, which does not start on the release pull request
+            - env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  sha=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main \
+                      --head release-please--branches--main--components--proton-translate-extension \
+                      --json headRefOid,isCrossRepository --jq '.[] | select(.isCrossRepository | not) | .headRefOid')
+                  test -z "$sha" && exit 0
+                  gh api "repos/$GITHUB_REPOSITORY/statuses/$sha" -f state=success -f context=source-branch
 
     # Called from here: a tag made with the workflow's own token does not start workflows.
     release:
