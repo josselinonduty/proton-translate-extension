@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { allowFramingBy } from '../src/background/csp';
 import { fileNameFor } from '../src/background/fetch-file';
 import { fromBase64, toBase64 } from '../src/lib/base64';
-import { displayName, normalizeLanguage, searchLanguages, withRecent } from '../src/lib/languages';
+import { displayName, languageIn, normalizeLanguage, searchLanguages, swapTarget, withRecent } from '../src/lib/languages';
 import { comparable, placeBeside, splice, toSingleLine, trimmedBounds } from '../src/lib/replacement';
 import { BUTTON_SIZE, contains, insideSpot, intersect, outsideSpots, overlaps } from '../src/lib/button-spot';
 import { parseSettings } from '../src/lib/settings';
@@ -137,5 +137,38 @@ describe('field button', () => {
         expect(visible).toEqual({ left: 100, top: 100, right: 300, bottom: 200 });
         expect(contains(visible, insideSpot(visible, 0, 0))).toBe(true);
         expect(contains(visible, insideSpot(field, 0, 0))).toBe(false);
+    });
+});
+
+describe('languageIn', () => {
+    it.each([
+        ['French (detected)', 'en', 'fr'],
+        ['British English (detected)', 'en', 'en-GB'],
+        ['Chinese (Traditional) (detected)', 'en', 'zh-Hant'],
+        [`${displayName('de', 'fr')} (détecté)`, 'fr', 'de'],
+        ['Auto', 'en', undefined],
+        ['', 'en', undefined],
+        ['Klingon (detected)', 'en', undefined],
+        ['Low German (detected)', 'en', undefined],
+    ])('reads “%s” in %s', (label, locale, code) => {
+        expect(languageIn(label, locale)).toBe(code);
+    });
+});
+
+describe('swapTarget', () => {
+    const done = { status: 'done', text: 'Bonjour', source: 'fr' } as const;
+
+    it('is the source of a finished translation, whatever the space around its text', () => {
+        expect(swapTarget(done, ' Bonjour\n', 'en')).toBe('fr');
+        expect(swapTarget({ ...done, text: 'Bonjour\n' }, 'Bonjour', 'en')).toBe('fr');
+    });
+
+    it.each([
+        ['while translating', { status: 'working' }, 'Bonjour', 'en'],
+        ['with an unknown source', { ...done, source: undefined }, 'Bonjour', 'en'],
+        ['when the source is already the target', done, 'Bonjour', 'fr'],
+        ['once the text is edited', done, 'Bonjour !', 'en'],
+    ] as const)('is none %s', (_, result, text, target) => {
+        expect(swapTarget(result, text, target)).toBeUndefined();
     });
 });

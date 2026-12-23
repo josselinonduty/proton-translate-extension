@@ -1,5 +1,5 @@
 // Drives the built extension against the real site. Signed out, this uses the visitor allowance: run it sparingly.
-// Usage: node e2e/run.mjs [steps…]   steps: popup language selection replace field restart panel sites (default: all)
+// Usage: node e2e/run.mjs [steps…]   steps: popup swap language selection replace field restart panel sites (default: all)
 // `sites` alone translates nothing, so it costs nothing.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -8,7 +8,7 @@ import puppeteer from 'puppeteer-core';
 
 import { out, serveTestPage, sleep, translateSelection } from './common.mjs';
 
-const all = ['popup', 'language', 'selection', 'replace', 'field', 'restart', 'panel', 'sites'];
+const all = ['popup', 'swap', 'language', 'selection', 'replace', 'field', 'restart', 'panel', 'sites'];
 const steps = process.argv.slice(2).length ? process.argv.slice(2) : all;
 const profile = mkdtempSync(join(tmpdir(), 'profile-'));
 const browser = await puppeteer.launch({
@@ -38,13 +38,17 @@ try {
     const popup = await browser.newPage();
     await popup.goto(`${base}/popup.html`);
     await popup.waitForSelector('textarea');
+    const type = (text) => popup.$eval('textarea', (el, value) => {
+        el.value = value;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+    }, text);
     const translate = async (text) => {
         await popup.bringToFront();
-        await popup.$eval('textarea', (el, value) => {
-            el.value = value;
-            el.dispatchEvent(new Event('input', { bubbles: true }));
-        }, text);
+        await type(text);
         await popup.click('button.primary');
+        return translated();
+    };
+    const translated = async () => {
         const handle = await popup.waitForFunction(() => {
             const error = document.querySelector('[role=alert]')?.textContent;
             const done = document.querySelector('[aria-label="Copy translation"]');
@@ -62,6 +66,34 @@ try {
     };
     await choose('en');
     await step('popup', () => translate('Bonjour à tous.\nLa réunion commence à midi.'));
+    // Follows on from `popup`, which leaves a French text translated into English.
+    await step('swap', async () => {
+        const swap = '[aria-label="Swap languages"]';
+        const stored = () => popup.evaluate(async () => (await chrome.storage.local.get('target')).target);
+        const state = () => popup.evaluate(() => ({
+            text: document.querySelector('textarea').value,
+            target: document.querySelector('.tab[aria-pressed="true"]').textContent,
+        }));
+        const swapOnce = async (language) => {
+            const translation = await popup.$eval('.output', (el) => el.textContent);
+            const text = await popup.$eval('textarea', (el) => el.value);
+            await popup.click(`${swap}:enabled`);
+            await sleep(500);
+            const result = await translated();
+            if (result !== text.trim()) throw new Error(`output: ${result}`);
+            const now = await state();
+            if (now.text !== translation) throw new Error(`text box: ${now.text}`);
+            if (now.target !== language) throw new Error(`target: ${now.target}`);
+            if ((await stored()) !== 'en') throw new Error(`setting changed: ${await stored()}`);
+            return result;
+        };
+        const original = await popup.$eval('textarea', (el) => el.value);
+        await type(`${original} Merci.`);
+        await popup.waitForSelector(`${swap}:disabled`, { timeout: 5_000 });
+        await type(original);
+        await swapOnce('French');
+        return swapOnce('English');
+    });
     await step('language', async () => {
         await choose('de');
         const result = await translate('Où est la gare ?');
