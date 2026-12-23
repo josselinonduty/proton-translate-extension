@@ -167,8 +167,8 @@ try {
         // Loaded again behind the test page, the popup takes it for the current tab, as when opened from the toolbar.
         await popup.reload();
         // Polled on a timer: a page behind another draws no frames to wait on, or to take a picture of.
-        await popup.waitForFunction(() => document.querySelector('.site input:checked'), { polling: 200 });
-        await popup.$eval('.site input', (el) => el.click());
+        await popup.waitForFunction(() => document.querySelector('.site [aria-checked="true"]'), { polling: 200 });
+        await popup.$eval('.site [role="switch"]', (el) => el.click());
         await sleep(500);
         expect(!(await page.$('pt-translate')), 'the icon stayed');
         await popup.bringToFront();

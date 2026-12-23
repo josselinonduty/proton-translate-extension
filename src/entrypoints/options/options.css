@@ -6,7 +6,9 @@ section > .hint { padding: 0 16px 4px; }
 section.padded { padding: 16px; }
 section.padded > h2 { padding: 0 0 4px; }
 p { margin: 0; }
+label { display: flex; align-items: center; gap: 10px; }
 label + label { margin-top: 12px; }
+input[type='checkbox'] { width: 16px; height: 16px; margin: 0; accent-color: var(--accent-fill); }
 .sites { margin: 8px 0 0; padding: 0; list-style: none; }
 .sites li { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
 .sites li + li { border-top: 1px solid var(--line); }

@@ -24,7 +24,7 @@ export const SiteToggle = () => {
         return null;
     }
     const { site, isOn } = state;
-    // Some such pages, like local files, do have buttons: an unticked box would be wrong there.
+    // Some such pages, like local files, do have buttons: a switch shown off would be wrong there.
     if (!site) {
         return (
             <section class="surface site">
@@ -35,24 +35,33 @@ export const SiteToggle = () => {
 
     return (
         <section class="surface site">
-            <label>
-                <input
-                    type="checkbox"
-                    checked={isOn}
-                    aria-describedby={isOn ? undefined : 'site-hint'}
-                    onChange={(event) => {
-                        const { checked } = event.currentTarget;
-                        setState({ site, isOn: checked });
-                        void setSiteButtons(site, checked);
-                    }}
-                />
-                <span>Show buttons on {site}</span>
-            </label>
-            {!isOn && (
-                <p id="site-hint" class="muted">
-                    Right-click items and keyboard shortcuts still work here.
+            <div>
+                <p>
+                    Proton Translate is {isOn ? 'enabled' : 'disabled'} on {site}
                 </p>
-            )}
+                {!isOn && (
+                    <p id="site-hint" class="muted">
+                        Right-click items and keyboard shortcuts still work here.
+                    </p>
+                )}
+            </div>
+            <button
+                type="button"
+                role="switch"
+                class="power"
+                aria-checked={isOn}
+                aria-label={`Enable Proton Translate on ${site}`}
+                aria-describedby={isOn ? undefined : 'site-hint'}
+                title={isOn ? 'Turn off' : 'Turn on'}
+                onClick={() => {
+                    setState({ site, isOn: !isOn });
+                    void setSiteButtons(site, !isOn);
+                }}
+            >
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                    <path d="M12 3v8M7 6.2a8 8 0 1 0 10 0" />
+                </svg>
+            </button>
         </section>
     );
 };
