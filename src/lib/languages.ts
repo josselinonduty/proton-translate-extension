@@ -62,13 +62,17 @@ export const languageIn = (label: string, locale: string): LanguageCode | undefi
     return found;
 };
 
+/** Whether the text box no longer holds what was translated. */
+export const isStale = (result: { status: string; text?: string }, text: string): boolean =>
+    result.status === 'done' && result.text?.trim() !== text.trim();
+
 /** The target that reverses a translation. None until it is done, or once the text box no longer holds what was translated. */
 export const swapTarget = (
     result: { status: string; text?: string; source?: LanguageCode },
     text: string,
     target: LanguageCode,
 ): LanguageCode | undefined =>
-    result.status === 'done' && result.text?.trim() === text.trim() && result.source !== target ? result.source : undefined;
+    result.status === 'done' && !isStale(result, text) && result.source !== target ? result.source : undefined;
 
 /** The tabs of the language bar. A language already there keeps its place, so tabs don't move under the pointer. */
 export const withRecent = (recent: LanguageCode[], code: LanguageCode, size = 3): LanguageCode[] =>

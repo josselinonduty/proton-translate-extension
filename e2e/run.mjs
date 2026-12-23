@@ -38,12 +38,13 @@ try {
     const popup = await browser.newPage();
     await popup.goto(`${base}/popup.html`);
     await popup.waitForSelector('textarea');
+    const type = (text) => popup.$eval('textarea', (el, value) => {
+        el.value = value;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+    }, text);
     const translate = async (text) => {
         await popup.bringToFront();
-        await popup.$eval('textarea', (el, value) => {
-            el.value = value;
-            el.dispatchEvent(new Event('input', { bubbles: true }));
-        }, text);
+        await type(text);
         await popup.click('button.primary');
         return translated();
     };
@@ -72,12 +73,14 @@ try {
         const state = () => popup.evaluate(() => ({
             text: document.querySelector('textarea').value,
             target: document.querySelector('.tab[aria-pressed="true"]').textContent,
-            source: document.querySelector('.actions .muted')?.textContent,
         }));
         const swapOnce = async (language) => {
             const translation = await popup.$eval('.output', (el) => el.textContent);
+            const text = await popup.$eval('textarea', (el) => el.value);
             await popup.click(`${swap}:enabled`);
+            await sleep(500);
             const result = await translated();
+            if (result !== text.trim()) throw new Error(`output: ${result}`);
             const now = await state();
             if (now.text !== translation) throw new Error(`text box: ${now.text}`);
             if (now.target !== language) throw new Error(`target: ${now.target}`);
@@ -85,20 +88,11 @@ try {
             return result;
         };
         const original = await popup.$eval('textarea', (el) => el.value);
-        const type = (value) => popup.$eval('textarea', (el, v) => {
-            el.value = v;
-            el.dispatchEvent(new Event('input', { bubbles: true }));
-        }, value);
         await type(`${original} Merci.`);
         await popup.waitForSelector(`${swap}:disabled`, { timeout: 5_000 });
         await type(original);
         await swapOnce('French');
-        const first = await state();
-        if (!/English/.test(first.source)) throw new Error(`source not detected: ${first.source}`);
-        const result = await swapOnce('English');
-        const second = await state();
-        if (!/French/.test(second.source)) throw new Error(`source not detected: ${second.source}`);
-        return result;
+        return swapOnce('English');
     });
     await step('language', async () => {
         await choose('de');

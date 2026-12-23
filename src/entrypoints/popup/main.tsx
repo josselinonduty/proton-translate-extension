@@ -5,7 +5,7 @@ import { browser } from 'wxt/browser';
 import '../../assets/page.css';
 import './popup.css';
 import { sendMessage } from '../../lib/extension';
-import { swapTarget } from '../../lib/languages';
+import { isStale, swapTarget } from '../../lib/languages';
 import { showPanel } from '../../lib/panel';
 import { loadSettings } from '../../lib/settings';
 import { Icon } from '../../ui/icons';
@@ -20,7 +20,7 @@ import { useTranslation } from '../../ui/use-translation';
 const Popup = () => {
     const [text, setText] = useState('');
     const [target, setTarget, setTargetForNow] = useTarget();
-    const { translate, ...result } = useTranslation();
+    const { translate, show, ...result } = useTranslation();
     const [windowId, setWindowId] = useState<number>();
     const input = useRef<HTMLTextAreaElement>(null);
     /** The swap button stays once there has been a translation, disabled while the next one is made. */
@@ -48,17 +48,16 @@ const Popup = () => {
     const submit = () => text.trim() && translate(text.trim(), target);
 
     const { translation } = result;
-    const isStale = result.status === 'done' && text.trim() !== result.text?.trim();
     const source = swapTarget(result, text, target);
 
-    /** Translates the translation back. The new target is not saved: the setting is the language the user reads. */
+    /** Exchanges the two texts and their languages, without using the allowance. The new target is not saved: the setting is the language the user reads. */
     const swap = () => {
         if (!source) {
             return;
         }
         setText(translation);
         setTargetForNow(source);
-        translate(translation, source);
+        show({ text: translation, translation: text.trim(), source: target });
         input.current!.focus();
         input.current!.scrollTop = 0;
     };
@@ -132,7 +131,7 @@ const Popup = () => {
                                 <button
                                     type="button"
                                     class="icon-button"
-                                    title={isStale ? 'Translate again to swap languages' : 'Swap languages'}
+                                    title={isStale(result, text) ? 'Translate again to swap languages' : 'Swap languages'}
                                     aria-label="Swap languages"
                                     disabled={!source}
                                     onClick={swap}

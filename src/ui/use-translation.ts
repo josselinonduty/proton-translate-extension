@@ -44,6 +44,9 @@ export const useTranslation = () => {
         next.postMessage({ text, target });
     }, []);
 
+    /** Shows a translation already at hand, without asking for one. */
+    const show = useCallback((known: Omit<Translation, 'status'>) => setState({ ...known, status: 'done' }), []);
+
     useEffect(() => () => port.current?.disconnect(), []);
-    return { ...state, translate };
+    return { ...state, translate, show };
 };
