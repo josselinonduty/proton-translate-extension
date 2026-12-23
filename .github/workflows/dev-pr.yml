@@ -1,0 +1,30 @@
+# Keeps a pull request open from dev to main while dev has changes that main lacks.
+name: Dev to Main PR
+
+on:
+    push:
+        branches: [dev]
+
+permissions:
+    contents: read
+    pull-requests: write
+
+concurrency: dev-pr
+
+jobs:
+    open:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  fetch-depth: 0
+            - env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  # Nothing to merge
+                  git diff --quiet origin/main...origin/dev && exit 0
+                  # Already open: it follows dev by itself
+                  open=$(gh pr list --base main --head dev --json number --jq '.[].number')
+                  test -n "$open" && exit 0
+                  gh pr create --base main --head dev --title "Merge dev into main" \
+                      --body "Opened automatically. Merge with a merge commit, not a squash."
