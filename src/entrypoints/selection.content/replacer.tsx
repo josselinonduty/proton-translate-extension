@@ -6,7 +6,7 @@ import type { ContentScriptContext } from 'wxt/utils/content-script-context';
 import type { TranslateEvent, TranslateRequest } from '../../lib/protocol';
 import { placeBeside } from '../../lib/replacement';
 import { loadSettings } from '../../lib/settings';
-import { type Anchor, type Ineligible, type Outcome, type Target, findSelection, focusedAnchor, takeTarget } from './field';
+import { type Anchor, type Ineligible, type Outcome, type Target, findSelection, focusedAnchor, moveTo, selectWholeField, takeTarget } from './field';
 import { type Notice, Pill } from './Pill';
 import { loadFont } from './styles';
 
@@ -51,6 +51,8 @@ export const createReplacer = (
     let target: Target | undefined;
     let port: ReturnType<typeof browser.runtime.connect> | undefined;
     let anchor: Anchor | undefined;
+    /** A whole field is not left selected: the user did not select it. */
+    let isWholeField = false;
     /** Changes with everything that happens, so that what was started before knows it is out of date. */
     let run = 0;
     let timer: number | undefined;
@@ -64,8 +66,7 @@ export const createReplacer = (
         const { offsetWidth: width, offsetHeight: height } = container;
         const viewport = { width: innerWidth, height: innerHeight };
         const { x, y } = placeBeside(anchor.rect, anchor.align, { width, height }, viewport);
-        container.style.left = `${x}px`;
-        container.style.top = `${y}px`;
+        moveTo(container, x, y);
     };
     new ResizeObserver(place).observe(container);
 
@@ -142,6 +143,9 @@ export const createReplacer = (
     const apply = async (translation: string) => {
         const current = run;
         const outcome = await target!.replace(translation, () => current !== run);
+        if (isWholeField && outcome !== 'replaced') {
+            target!.unselect();
+        }
         if (current !== run || outcome === 'cancelled') {
             return;
         }
@@ -208,20 +212,29 @@ export const createReplacer = (
     ctx.addEventListener(window, 'pagehide', remove);
 
     return {
-        start() {
+        /** With the selection, or with all that the focused field holds. */
+        start(isWhole = false) {
+            if (isWhole) {
+                selectWholeField();
+            }
             const found = findSelection();
             const next = typeof found === 'string' ? undefined : takeTarget(found);
             const isRepeat = next && next.field === target?.field && String(next.bounds) === String(target.bounds);
+            if (isWhole) {
+                next?.unselect();
+            }
             if (notice?.kind === 'working' && isRepeat) {
                 return;
             }
             remove();
             target = next;
+            isWholeField = isWhole;
             if (next) {
                 void translate();
             } else {
                 anchor = focusedAnchor();
-                fail(PROBLEMS[typeof found === 'string' ? found : 'nothing-selected']);
+                const problem = typeof found === 'string' ? found : 'nothing-selected';
+                fail(isWhole && problem === 'nothing-selected' ? 'There’s no text to translate.' : PROBLEMS[problem]);
             }
         },
         /** A click in the page: what is over is put away. */

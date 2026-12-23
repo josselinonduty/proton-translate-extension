@@ -9,6 +9,7 @@
     border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 2px 10px rgb(0 0 0 / 0.2); }
 .icon:hover { background: linear-gradient(var(--plate), var(--plate)), var(--surface); }
 .icon:active { transform: translateY(1px); }
+.icon.field-button { width: 28px; height: 28px; border-radius: 10px; box-shadow: 0 1px 4px rgb(0 0 0 / 0.2); }
 /* Focused so Tab starts from here, not as a control: no ring. */
 .card:focus-visible { outline: none; }
 

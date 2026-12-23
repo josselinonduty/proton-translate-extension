@@ -37,4 +37,5 @@ export type Message =
     | { type: 'reload-panel' }
     | { type: 'show-bubble'; text?: string }
     | { type: 'replace-selection'; fromMenu?: boolean }
+    | { type: 'translate-field' }
     | { type: 'replace-available'; available: boolean };

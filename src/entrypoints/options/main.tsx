@@ -51,6 +51,14 @@ const Options = () => {
                     />
                     Show a translate icon next to selected text
                 </label>
+                <label>
+                    <input
+                        type="checkbox"
+                        checked={settings.showFieldButton}
+                        onChange={(event) => update({ showFieldButton: event.currentTarget.checked })}
+                    />
+                    Show a translate button in text fields
+                </label>
             </section>
             <section class="surface padded">
                 <h2>Shortcuts</h2>

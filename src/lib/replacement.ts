@@ -19,7 +19,7 @@ export const toSingleLine = (text: string) => text.replace(/\s*[\r\n]+\s*/g, ' '
  */
 export const comparable = (text: string) => text.replace(/[\s\u200B\uFEFF]+/g, '');
 
-interface Box {
+export interface Box {
     top: number;
     bottom: number;
     left: number;

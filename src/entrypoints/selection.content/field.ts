@@ -21,6 +21,8 @@ export interface Target {
     bounds: [start: number, end: number];
     stale: () => Stale | undefined;
     anchor: () => Anchor | undefined;
+    /** Puts the caret after the text, if it is still what is selected, so that typing does not wipe it. */
+    unselect: () => void;
     /** With `document.execCommand`, the one way of writing that the browser's own undo takes back. */
     replace: (translation: string, isCancelled: () => boolean) => Promise<Outcome>;
 }
@@ -35,12 +37,27 @@ const SELECTION_DELAY = 150;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** The focused element, looked for inside shadow roots too. */
-const focused = () => {
+export const focused = () => {
     let element = document.activeElement;
     while (element?.shadowRoot?.activeElement) {
         element = element.shadowRoot.activeElement;
     }
     return element;
+};
+
+/** The next element out, through slots and shadow roots. */
+export const parentOf = (element: Element) =>
+    element.assignedSlot ?? element.parentElement ?? (element.getRootNode() as Partial<ShadowRoot>).host ?? null;
+
+/** Moves one of our fixed containers. A transformed dialog around it would otherwise offset it. */
+export const moveTo = (container: HTMLElement, x: number, y: number) => {
+    container.style.left = `${x}px`;
+    container.style.top = `${y}px`;
+    const { left, top } = container.getBoundingClientRect();
+    if (Math.abs(left - x) > 1 || Math.abs(top - y) > 1) {
+        container.style.left = `${2 * x - left}px`;
+        container.style.top = `${2 * y - top}px`;
+    }
 };
 
 /** Whether this frame, and not one inside or beside it, is where the user is typing. */
@@ -57,7 +74,7 @@ const isEditable = (element: Element) =>
     (element instanceof HTMLElement && element.isContentEditable) || document.designMode === 'on';
 
 /** The outermost editable element around a node. */
-const editingHost = (node: Node) => {
+export const editingHost = (node: Node) => {
     let element = node instanceof Element ? node : node.parentElement;
     if (!element || !isEditable(element)) {
         return undefined;
@@ -157,6 +174,11 @@ const controlTarget = (control: Control): Target | undefined => {
         bounds,
         text: value.slice(start, end),
         stale,
+        unselect() {
+            if (control.selectionStart === start && control.selectionEnd === end) {
+                control.setSelectionRange(end, end);
+            }
+        },
         anchor: () =>
             control.isConnected ? { rect: control.getBoundingClientRect(), align: 'right' } : undefined,
         async replace(translation) {
@@ -196,6 +218,43 @@ const textNodes = (root: Node) => {
         nodes.push(walker.currentNode as Text);
     }
     return nodes;
+};
+
+/** What is in an editor without being written there: placeholders, widgets, and what is never shown. */
+const NOT_CONTENT = 'head,style,script,noscript,template,[data-slate-placeholder],[contenteditable=false]';
+
+/** Walks the text written in an editor. */
+export const contentWalker = (host: Node) =>
+    document.createTreeWalker(host, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, (node) => {
+        if (node instanceof Element) {
+            return node.matches(NOT_CONTENT) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP;
+        }
+        return (node as Text).data.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+    });
+
+/** Selects all that is written in the focused field, so it can be replaced as a selection is. */
+export const selectWholeField = () => {
+    const active = focused();
+    if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) {
+        active.select();
+        return;
+    }
+    const host = active && editingHost(active);
+    const selection = host && selectionAround(host);
+    if (!host || !selection) {
+        return;
+    }
+    const walker = contentWalker(host);
+    const first = walker.nextNode() as Text | null;
+    let last = first;
+    while (walker.nextNode()) {
+        last = walker.currentNode as Text;
+    }
+    if (first && last) {
+        selection.setBaseAndExtent(first, 0, last, last.length);
+    } else {
+        selection.setPosition(host, 0);
+    }
 };
 
 /** A place in the DOM as a count of characters of `root.textContent`. */
@@ -276,6 +335,11 @@ const editableTarget = (host: HTMLElement, selected: Range): Target | undefined 
         bounds,
         text,
         stale,
+        unselect() {
+            if (isSelected()) {
+                selection.collapseToEnd();
+            }
+        },
         anchor: () => {
             const rect = host.isConnected ? rangeAt(host, start, end)?.getBoundingClientRect() : undefined;
             return rect && { rect, align: 'left' };
