@@ -7,3 +7,17 @@ textarea::placeholder { color: var(--placeholder); }
 .submit { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 8px 16px; }
 .submit + .result, .submit + .error { border-top: 1px solid var(--line); }
 main > p { margin: 0; text-align: center; }
+.site { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; }
+.site div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.site p { margin: 0; }
+/* A round power key: filled when on, plain when off. */
+.site .power {
+    display: flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; corner-shape: round;
+    background: var(--plate); box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); transition: background-color 0.2s, color 0.2s;
+}
+.site .power:focus-visible { outline-offset: 2px; }
+.power svg { fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; }
+.power:hover { color: var(--text); }
+.site .power[aria-checked='true'] { background: var(--accent-fill); box-shadow: none; color: #fff; }
+.site .power[aria-checked='true']:hover { background: var(--accent-hover); }
+@media (prefers-reduced-motion: reduce) { .site .power { transition: none; } }

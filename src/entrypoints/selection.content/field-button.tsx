@@ -146,6 +146,8 @@ export const createFieldButton = (
     const container = document.createElement('div');
     container.className = 'pt-root';
     let isEnabled = false;
+    // Off until the site is known to have its buttons.
+    let isSiteOn = false;
     let field: HTMLElement | undefined;
     let observed: HTMLElement | undefined;
     let isScheduled = false;
@@ -154,7 +156,7 @@ export const createFieldButton = (
     const spot = () => {
         // One thing of ours at a time: not beside the selection's icon, the card or the replacement's pill.
         const isBusy = [...shadow.querySelectorAll('.pt-root')].some((other) => other !== container);
-        field = isEnabled && !isBusy ? writtenField() : undefined;
+        field = isEnabled && isSiteOn && !isBusy ? writtenField() : undefined;
         return field && freeSpot(field, shadow.host);
     };
 
@@ -248,6 +250,11 @@ export const createFieldButton = (
     });
 
     return {
+        setSiteOn(value: boolean) {
+            isSiteOn = value;
+            // At once: a page in the background draws no frames to wait for.
+            update();
+        },
         remove() {
             isEnabled = false;
             observer.disconnect();

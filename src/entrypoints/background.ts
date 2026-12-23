@@ -11,6 +11,7 @@ import { toBase64 } from '../lib/base64';
 import { sendMessage } from '../lib/extension';
 import { type Message, SITE } from '../lib/protocol';
 import { loadSettings } from '../lib/settings';
+import { tabSite } from '../lib/site-buttons';
 
 export default defineBackground(() => {
     const translator = createTranslator();
@@ -119,6 +120,8 @@ export default defineBackground(() => {
             panels.open(sender.tab?.windowId, message.handoff);
         } else if (message.type === 'replace-available') {
             showReplaceMenu(message.available);
+        } else if (message.type === 'tab-site') {
+            respond(tabSite(sender));
         } else if (message.type === 'session') {
             void followSession(message.signature);
         } else {
