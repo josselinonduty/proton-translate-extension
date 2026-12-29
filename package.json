@@ -29,7 +29,7 @@
     "@types/node": "^24.19.5",
     "knip": "^6.57.0",
     "puppeteer-core": "^26.3.0",
-    "typescript": "^5.9.3",
+    "typescript": "^7.1.2",
     "vitest": "^5.1.2",
     "wxt": "^0.21.5"
   }
